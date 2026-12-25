@@ -835,7 +835,7 @@ c**               cff=1./(z_r(i,j,k+1)-z_r(i,j,k))
 # ifdef BULK_FRC
      &            + dt*swflx(i,j)*tair(i,j)
 # else
-     &            + dt*swflx(i,j)*t(i,j,nz,nstp,itrc)/Hz(i,j,nz)
+     &            + dt*swflx(i,j)*t(i,j,nz,nnew,itrc)/Hz(i,j,nz)
 # endif
             enddo
           endif
