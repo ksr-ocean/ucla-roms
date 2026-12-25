@@ -4,7 +4,7 @@
 
       ! Restart of non-hydrostatic runs (NHMG): what the pressure solve
       ! carries from step to step and the hydrostatic restart lacks.
-      !   w                  at both time levels
+      !   w, w_bak           new and previous step
       !   nh_pres            pressure, the first guess of the next solve
       !   nhdu,nhdv,nhdw     pressure trends of the last two steps
       !   nh_trends          number of steps with trends, 2 at most
@@ -57,6 +57,7 @@
       integer :: varid,ierr
 
       call def3('w','vertical velocity','meter second-1',.false.)
+      call def3('w_bak','w of the step before','meter second-1',.false.)
       call def3('nh_pres','non-hydrostatic pressure of the solver',
      &                                   'meter4 second-1',.true.)
       call def3('nhdw1','trend of w, last step','meter3 second-2',.true.)
@@ -113,6 +114,7 @@
 
       s4=(/1,1,1,record/) ; s3=(/1,1,record/)
       call ncwrite(ncid,'w',w(i0:i1,j0:j1,1:nz,nnew),s4)
+      call ncwrite(ncid,'w_bak',w(i0:i1,j0:j1,1:nz,nstp),s4)
       if (.not.allocated(pres)) allocate(pres(i0:i1,j0:j1,0:nz))
       do k=0,nz
         do j=j0,j1
@@ -154,13 +156,17 @@
      &  'nh_pres  ','nhdu1    ','nhdv1    ','nhdw1    ','nh_trends',
      &  'nh_zeta  ','nh_zflt1 ','nh_zflt2 '/)
 
-      if (.not.is_exact) return
       exact=.false.
+      if (.not.is_exact) then                ! started from one record
+        if (tindx==1) call get_w_only
+        return
+      endif
       do m=1,size(vars)
         ierr=nf90_inq_varid(ncid,trim(vars(m)),varid)
         if (ierr/=nf90_noerr) then
           if (mynode==0) write(*,'(1x,3A)') 'WARNING: get_init_nh: ',
      &     trim(vars(m)),' not in the restart file, pressure starts anew'
+          if (tindx==1) call get_w_only
           return
         endif
       enddo
@@ -169,6 +175,7 @@
       if (ierr/=nf90_noerr) then
         if (mynode==0) write(*,'(1x,2A)') 'WARNING: get_init_nh: ',
      &   'file of a run without NH_IMPLICIT_FS, pressure starts anew'
+        if (tindx==1) call get_w_only
         return
       endif
 #endif
@@ -177,6 +184,12 @@
       call ncread(ncid,'w',w(i0:i1,j0:j1,1:nz,tindx),s4)
       call exchange_xxx(w(:,:,:,tindx))
       if (tindx/=1) return
+      ! w_retilt may have changed the older w since its own record
+      ierr=nf90_inq_varid(ncid,'w_bak',varid)
+      if (ierr==nf90_noerr) then
+        call ncread(ncid,'w_bak',w(i0:i1,j0:j1,1:nz,2),s4)
+        call exchange_xxx(w(:,:,:,2))
+      endif
 
       allocate(pres(i0:i1,j0:j1,0:nz))
       call ncread(ncid,'nh_pres',pres,s4)
@@ -205,6 +218,19 @@
       exact=.true.
       if (mynode==0) write(*,'(1x,A,I2)')
      &   'get_init_nh: exact restart of the pressure, trends:',nh_trends
+
+      contains
+      subroutine get_w_only
+      ! Pressure and trends start anew, w goes on, if the file is a
+      ! non-hydrostatic restart file (w of a history file is another one)
+      if (nf90_inq_varid(ncid,'nh_pres',varid)/=nf90_noerr) return
+      s4=(/1,1,1,record/)
+      call ncread(ncid,'w',w(i0:i1,j0:j1,1:nz,1),s4)
+      call exchange_xxx(w(:,:,:,1))
+      w(:,:,:,2)=w(:,:,:,1)
+      if (mynode==0) write(*,'(1x,A)')
+     &   'get_init_nh: w is read, pressure and its trends start anew'
+      end subroutine get_w_only
       end subroutine get_init_nh  !]
 !----------------------------------------------------------------------
       logical function nh_restart_matrix(before)  ![
