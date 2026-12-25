@@ -6,11 +6,15 @@
       ! .true.: the upstream correction of the 3rd-order scheme is left
       !         out where one of its three points is land (as C-Worthy's
       !         UPSTREAM_TS_LAND_CURV)
+      !         No effect with ADV_ISONEUTRAL, which uses the 4th-order
+      !         scheme.
       logical,parameter :: t_land_curv = .false.
 
       ! .true.: water that enters through an open edge carries the value
       !         just outside, not the mean of outside and inside
       logical,parameter :: t_inflow_upwind = .false.
+
+      ! (Our GPU model leaves both out in non-hydrostatic runs.)
 
       ! end user inputs
       ! ****************************************************************
