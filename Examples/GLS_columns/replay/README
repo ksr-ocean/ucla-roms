@@ -5,7 +5,7 @@ for one subdomain, calls gls_columns of the unchanged module once and
 writes tke, gls, Akv and Akt. replay.py runs it on a set of stored calls
 and compares with the stored results; limit 1e-12 relative at each point.
 
-1) set N in param.opt to the number of levels of the stored calls
+1) set N in param.opt to the number of levels of the stored calls (columns 100)
 2) make
 3) ./replay.py CAPTURE ./roms CASE ...
 

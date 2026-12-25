@@ -25,6 +25,9 @@ Pipes (ana/real):
 Rivers (ana/real):
   Analytical and realistic river examples. 
 
+GLS_columns:
+  Water columns with k-epsilon vertical mixing (gls_mixing module).
+
 The examples are also used to verify that the code still works after updates
 
 The rest of the examples are currently not garanteed to work

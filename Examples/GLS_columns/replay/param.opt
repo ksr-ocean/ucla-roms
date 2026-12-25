@@ -15,7 +15,7 @@
 !------- -----------
 ! nt  must be 2 or more if Salinity is defined
 
-      integer, parameter :: LLm=100, MMm=100, N=10       ! WEC Example sample grid
+      integer, parameter :: LLm=100, MMm=100, N=100   ! N: levels of the stored calls
 
       integer, parameter :: NP_XI =  3, NP_ETA = 2
       integer, parameter :: NSUB_X = 1, NSUB_E = 1

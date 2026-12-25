@@ -1,0 +1,33 @@
+/* This is "cppdefs.opt": MODEL CONFIGURATION FILE
+   ==== == ============ ===== ============= ==== */
+
+/* Columns with k-epsilon mixing: horizontally uniform, doubly periodic */
+
+# define ANA_GRID
+# define ANA_INITIAL
+# define ANA_SURFLUX
+
+        /* Basics */
+# define SOLVE3D
+# define UV_ADV
+# define UV_COR
+
+        /* Equation of State */
+# define NONLIN_EOS
+# define SALINITY
+
+        /* Mixing. k-epsilon is switched on in gls_mixing.opt */
+# define UV_VIS2
+# define TS_DIF2
+
+        /* Grid Configuration */
+# define MASKING
+
+        /* Boundaries */
+# define NS_PERIODIC
+# define EW_PERIODIC
+
+        /* Restart */
+# define EXACT_RESTART
+
+#include "set_global_definitions.h"
