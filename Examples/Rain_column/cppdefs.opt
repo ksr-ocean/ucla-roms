@@ -1,0 +1,38 @@
+/* This is "cppdefs.opt": MODEL CONFIGURATION FILE
+   ==== == ============ ===== ============= ==== */
+
+/* Rain or evaporation on a horizontally uniform water column, KPP */
+
+# define ANA_GRID
+# define ANA_INITIAL
+
+        /* Basics */
+# define SOLVE3D
+# define UV_ADV
+# define UV_COR
+
+        /* Equation of State */
+# define NONLIN_EOS
+# define SPLIT_EOS
+# define SALINITY
+
+        /* Forcing: SFLX_CORR supplies the equal salt flux, see readme */
+# define BULK_FRC
+# define SFLX_CORR
+
+        /* Mixing */
+# define UV_VIS2
+# define TS_DIF2
+# define LMD_MIXING
+# define LMD_KPP
+# define LMD_NONLOCAL
+# define LMD_RIMIX
+# define LMD_CONVEC
+# define LMD_BKPP
+
+        /* Grid Configuration */
+# define MASKING
+# define NS_PERIODIC
+# define EW_PERIODIC
+
+#include "set_global_definitions.h"
