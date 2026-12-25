@@ -1,0 +1,14 @@
+
+      ! ****************************************************************
+      ! user inputs: how deep sunlight reaches (lmd_swr_frac.F, with KPP)
+
+      ! .false.: clear water (Jerlov type 1) everywhere
+      ! .true. : turbid coastal water (type 5 of the table) where the depth is below
+      !          light_hcoast [m], clear water beyond light_hopen [m],
+      !          linear in between
+      logical,parameter :: light_shelf  = .false.
+      real,parameter    :: light_hcoast = 30.
+      real,parameter    :: light_hopen  = 70.
+
+      ! end user inputs
+      ! ****************************************************************

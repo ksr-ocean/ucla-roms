@@ -19,14 +19,17 @@
       use mixing
       use gls_mixing, only: gls_on,gls_jwt
       use ocean_vars
+      use grid, only: h
       use roms_mpi
 
       implicit none
 
+#include "light.opt"
+
       ! Local
       integer :: i,j,k, Jwt
       real,dimension(:),allocatable :: swdk1,swdk2
-      real mu1(5),mu2(5), r1(5), attn1, attn2, xi1,xi2
+      real mu1(5),mu2(5), r1(5), attn1, attn2, xi1,xi2, wj
 
 #if defined SOLVE3D
 
@@ -63,8 +66,22 @@
           swdk2(i)=1.-swdk1(i)           ! them separately throughout
           swr_frac(i,j,nz)=1.             ! the water column.
         enddo
+        if (light_shelf.and..not.gls_on) then
+          do i=1,nx
+            wj=(h(i,j)-light_hcoast)/(light_hopen-light_hcoast)
+            wj=min(1.,max(0.,wj))
+            swdk1(i)=wj*r1(1)+(1.-wj)*r1(5)
+            swdk2(i)=1.-swdk1(i)
+          enddo
+        endif
         do k=nz,1,-1
           do i=1,nx
+            if (light_shelf.and..not.gls_on) then
+              wj=(h(i,j)-light_hcoast)/(light_hopen-light_hcoast)
+              wj=min(1.,max(0.,wj))
+              attn1=-1./(wj*mu1(1)+(1.-wj)*mu1(5))
+              attn2=-1./(wj*mu2(1)+(1.-wj)*mu2(5))
+            endif
             xi1=attn1*Hz(i,j,k)
             if (xi1 > -20.) then        ! this logic to avoid
               swdk1(i)=swdk1(i)*exp(xi1)   ! computing exponent for
