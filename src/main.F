@@ -176,9 +176,13 @@
 
 #ifdef ANA_INITIAL
                                     ! Set initial conditions for
-      call set_forces               ! model prognostic variables,
-      call ana_init                 ! may require surface forcing
-                                    ! either analytically or read
+                                    ! model prognostic variables,
+                                    ! may require surface forcing
+                                    ! either analytically or read.
+      ! A restart reads its forcing later, at its own time: records of
+      ! time zero would stay in use until the next one is due.
+      if (nrrec <= 0) call set_forces
+      call ana_init
       if (nrrec > 0) then
 #endif
 
