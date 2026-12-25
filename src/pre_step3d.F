@@ -528,7 +528,7 @@
           enddo
         endif  ! surface_neumann !
 
-        call nhmg_solve(nx,ny,nz,halo,padd_X,padd_E,
+        call nhmg_solve(nx,ny,nz,bf,padd_X,padd_E,
      &          u(:,:,:,nnew),v(:,:,:,nnew),w(:,:,:,nnew) )
 
       dmax = 0

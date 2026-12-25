@@ -375,7 +375,7 @@
         enddo
       enddo
 
-      call nhmg_solve(nx,ny,nz,halo,padd_X,padd_E,
+      call nhmg_solve(nx,ny,nz,bf,padd_X,padd_E,
      &           u(:,:,:,nnew),v(:,:,:,nnew),w(:,:,:,nnew) )
 
 

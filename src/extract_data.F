@@ -403,7 +403,7 @@
       real   ,dimension(:)  ,intent(in) :: ipos,jpos
       real   ,dimension(:,:),intent(out):: coef
       integer,dimension(:)  ,intent(out):: ip,jp
-      real   ,dimension(-1:nx+2,-1:ny+2),intent(in) :: mask
+      real   ,dimension(1-bf:nx+bf,1-bf:ny+bf),intent(in) :: mask
 
       ! local
       integer :: i,np
@@ -431,7 +431,7 @@
       implicit none
 
       ! inputs
-      real   ,dimension(-1:nx+2,-1:ny+2),intent(in) :: var  ! assumed size arrays always start at 1.
+      real   ,dimension(1-bf:nx+bf,1-bf:ny+bf),intent(in) :: var  ! assumed size arrays always start at 1.
       real   ,dimension(:)              ,intent(out):: vari
       real   ,dimension(:,:)            ,intent(in) :: coef
       integer,dimension(:)              ,intent(in) :: ip
@@ -456,7 +456,7 @@
       implicit none
 
       ! inputs
-      real   ,dimension(-1:nx+2,-1:ny+2,nz),intent(in) :: var  ! assumed size arrays would always start at 1.
+      real   ,dimension(1-bf:nx+bf,1-bf:ny+bf,nz),intent(in) :: var  ! assumed size arrays would always start at 1.
       real   ,dimension(:,:)               ,intent(out):: vari
       real   ,dimension(:,:)               ,intent(in) :: coef
       integer,dimension(:)                 ,intent(in) :: ip
@@ -614,7 +614,7 @@
             if (obj(i)%w) then
               call wvlcty (Wvl)
               oname = trim(obj(i)%set)//'_w'//trim(obj(i)%bnd)
-              call interpolate(Wvl(-1:nx+2,-1:ny+2,1:nz),obj(i)%vari,coef,ip,jp)
+              call interpolate(Wvl(:,:,1:nz),obj(i)%vari,coef,ip,jp)
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
             endif
             if (obj(i)%up) then

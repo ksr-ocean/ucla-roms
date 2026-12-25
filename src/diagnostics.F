@@ -14,6 +14,7 @@
       use roms_read_write
       use grid
       use tides
+      use uv_up5
 
       implicit none
       private
@@ -383,6 +384,9 @@
           enddo
         endif
 
+        ! UP5 = adv_6th + dissipation
+        if (uv_adv_up5) call u_flux_up5(FX4,FY4,k,0.)
+
         do j=1,ny
           do i=1,nx
             Udiag(i,j,k,iadv) = -dxdyi_u(i,j)
@@ -479,6 +483,9 @@
      &                     *( v(i,ny,k,nrhs) + v(i,ny+1,k,nrhs) )
           enddo
         endif
+
+        ! UP5 = adv_6th + dissipation
+        if (uv_adv_up5) call v_flux_up5(FX4,FY4,k,0.)
 
         do j=1,ny
           do i=1,nx
