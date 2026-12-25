@@ -1,0 +1,15 @@
+      ! Choices for the coupling between the fast depth-mean steps
+      ! and the slow 3D step.
+
+      ! Extrapolation in time of the depth-mean transport that carries
+      ! the 3D fields:  now*Q(n) - mid*Q(n-1/2) + bak*Q(n-1).
+      ! ext_pac23: verified with the default averaging window.
+      ! ext_b2   : centred at n+1/2 for the flat window, with a smaller
+      !            gain for oscillations of about three slow steps that
+      !            grow in strong currents. Use with flat_window.
+      integer,parameter :: ext_pac23=1, ext_b2=2
+      integer,parameter :: bar_extrap = ext_pac23
+
+      ! Averaging window over the fast steps: .false. = power function,
+      ! .true. = equal weights over one slow step.
+      logical,parameter :: flat_window = .false.

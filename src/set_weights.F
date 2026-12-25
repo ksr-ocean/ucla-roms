@@ -19,12 +19,21 @@
       real arg
 # endif
       real*QUAD sum, shft, cff
+      if (.not.allocated(weight)) allocate(weight(2,2*ndtfast))
       nfast=0
       do i=1,2*ndtfast                     ! Reset both sets of
         weight(1,i)=0.                     ! weights to all-zeros.
         weight(2,i)=0.
       enddo
 
+      if (flat_window) then
+        do i=1,2*ndtfast
+          if (2*abs(i-ndtfast) < ndtfast) then
+            weight(1,i)=1.
+            nfast=i
+          endif
+        enddo
+      else
 # ifdef POWER_FUNCTION
                                            ! Possible settings of
 ! Power-function shaped filters            ! parameters to yield the
@@ -98,6 +107,7 @@ c**       weight(1,i)=1.                   !<-- FLAT
         endif
       enddo
 # endif
+      endif  ! flat_window
 
 ! Post-processing of primary weights:   Although it is assumed that
 ! the initial settings of the primary weights has its center of gravity
@@ -163,11 +173,17 @@ c**       weight(1,i)=1.                   !<-- FLAT
         weight(2,i)=cff*weight(2,i)
       enddo
 
-      if (mynode.eq.0) write(*,'(/1x,A,I3,4x,A,I4,8x,A,2F5.1,F9.4/)')
+      if (mynode.eq.0 .and. flat_window) then
+        write(*,'(/1x,A,I4,4x,A,I4,8x,A/)')
+     &        'Mode splitting: ndtfast =', ndtfast, 'nfast =', nfast,
+     &                                       'flat averaging window'
+      elseif (mynode.eq.0) then
+        write(*,'(/1x,A,I3,4x,A,I4,8x,A,2F5.1,F9.4/)')
      &        'Mode splitting: ndtfast =', ndtfast, 'nfast =', nfast
 # ifdef POWER_FUNCTION
      &                                             ,'p,q,r =', p,q,r
 # endif
+      endif
 
       end  subroutine set_weights
 

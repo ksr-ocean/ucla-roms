@@ -290,14 +290,7 @@
           !! JM: Very first time step only
 
 #  ifdef EXTRAP_BAR_FLUXES
-! PAC23 verified setting with theoretical alpha_max=1.0877.
-! This should match the simlar-labelled setting in step2d_FB.F.
-! All the other settings below  are to be considered as
-! experimental.
-
-#   define NOW 3.63D0
-#   define MID 4.47D0
-#   define BAK 2.05D0
+! Coefficients bar_*: see coupling.F and fast_coupling.opt.
 
 
 !  DC(i,0) is the barotropic surface H*dy = dy*integral(Hz)
@@ -307,15 +300,15 @@
           do i=1,i1
 #   ifdef KEEP_CORIOLIS
             cff=1./DC(i,0)
-            ubar(i,j,kbak)=cff*( NOW*DU_avg1(i,j)
-     &                          -MID*DU_avg2(i,j)
-     &                       +BAK*DU_avg_bak(i,j)
+            ubar(i,j,kbak)=cff*( bar_now*DU_avg1(i,j)
+     &                          -bar_mid*DU_avg2(i,j)
+     &                       +bar_bak*DU_avg_bak(i,j)
      &                                          )
             FC(i,0)=cff*FC(i,0)-ubar(i,j,kbak)  ! now FC(i,0) is mismatch in[m/s]
 #   else
-            FC(i,0)=( FC(i,0) -NOW*DU_avg1(i,j)
-     &                        +MID*DU_avg2(i,j)
-     &                     -BAK*DU_avg_bak(i,j)
+            FC(i,0)=( FC(i,0) -bar_now*DU_avg1(i,j)
+     &                        +bar_mid*DU_avg2(i,j)
+     &                     -bar_bak*DU_avg_bak(i,j)
      &               )/DC(i,0)
 #   endif
           enddo
@@ -378,15 +371,15 @@
             do i=i0,i1
 #   ifdef KEEP_CORIOLIS
               cff=1./DC(i,0)
-              vbar(i,j,kbak)=cff*( NOW*DV_avg1(i,j)
-     &                            -MID*DV_avg2(i,j)
-     &                         +BAK*DV_avg_bak(i,j)
+              vbar(i,j,kbak)=cff*( bar_now*DV_avg1(i,j)
+     &                            -bar_mid*DV_avg2(i,j)
+     &                         +bar_bak*DV_avg_bak(i,j)
      &                                            )
               FC(i,0)=cff*FC(i,0)-vbar(i,j,kbak)
 #   else
-              FC(i,0)=( FC(i,0) -NOW*DV_avg1(i,j)
-     &                          +MID*DV_avg2(i,j)
-     &                       -BAK*DV_avg_bak(i,j)
+              FC(i,0)=( FC(i,0) -bar_now*DV_avg1(i,j)
+     &                          +bar_mid*DV_avg2(i,j)
+     &                       -bar_bak*DV_avg_bak(i,j)
      &                 )/DC(i,0)
 ! Daniel add --> not sure if WEC should be in here. DevinD also not sure but suspect so.
 #ifdef WEC

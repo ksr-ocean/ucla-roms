@@ -15,7 +15,22 @@
 ! these are fast-time-averaged barotropic variables. 
 !
 #ifdef SOLVE3D
-      real weight(2,288)
+#include "fast_coupling.opt"
+
+      real,allocatable,dimension(:,:) :: weight  ! (2,2*ndtfast)
+
+# ifdef EXTRAP_BAR_FLUXES
+      ! bar_dif=(now-mid+bak-1)/bak: a steady transport is kept.
+      real,parameter :: bar_now =
+     &       merge(2.64D0, 3.63D0, bar_extrap==ext_b2)
+      real,parameter :: bar_mid =
+     &       merge(2.83D0, 4.47D0, bar_extrap==ext_b2)
+      real,parameter :: bar_bak =
+     &       merge(2.04D0, 2.05D0, bar_extrap==ext_b2)
+      real,parameter :: bar_dif =
+     &       merge(0.4166666666666667D0, 0.1024390243902439D0,
+     &                                  bar_extrap==ext_b2)
+# endif
 
       real,allocatable,dimension(:,:) :: rufrc
       real,allocatable,dimension(:,:) :: rvfrc
