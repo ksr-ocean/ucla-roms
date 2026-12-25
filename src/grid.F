@@ -185,7 +185,7 @@
       ierr=nf90_open(ana_grdname,nf90_write,ncid)
       call def_grid(ncid)
       call wrt_grid(ncid)
-      ierr=nf90_close(ncid)
+      call ncclose(ncid,ana_grdname)
 
       end subroutine wrt_ana_grid  !]
 !----------------------------------------------------------------------

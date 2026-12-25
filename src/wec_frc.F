@@ -541,7 +541,7 @@
         ierr=nf90_put_att(ncid,nf90_global,'type','wec forcing history')
       endif
 
-      ierr = nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_wec_file !]
 ! ----------------------------------------------------------------------
@@ -653,7 +653,7 @@
 # endif  /* SOLVE3D */
 
 
-        ierr=nf90_close(ncid)
+        call ncclose(ncid,fname)
         if (mynode == 0) then
             write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')  ! confirm work completed
      &        'wec_frc :: wrote data, tdays =', tdays,

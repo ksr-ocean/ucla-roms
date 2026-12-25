@@ -1,0 +1,9 @@
+
+      !-----------------------------------------------------------
+      ! User inputs for the surface-field output module (surf_fields.F)
+      !
+      logical,public,parameter :: do_surf_fields = .false.
+      real   ,parameter :: output_period = 3600 ! in seconds
+      integer,parameter :: nrpf   = 24          ! frames per file
+      !
+      !-----------------------------------------------------------

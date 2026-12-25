@@ -1,0 +1,14 @@
+
+      ! ***************************************************************
+      ! User input
+      !
+      ! The run stops with an exit code other than 0 when a velocity on
+      ! a wet face is NaN, Inf or faster than max_speed [m/s]; 0 stops
+      ! only for NaN and Inf. Tested with the diagnostics line in the
+      ! log file, at least every NINFO steps. No comment behind the
+      ! number: mpc would leave it in single precision.
+
+      real, parameter :: max_speed = 20.
+
+      ! End of user input
+      ! ***************************************************************

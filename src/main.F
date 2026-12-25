@@ -9,6 +9,8 @@
       use nhmg
 #endif
       use tracers, only: init_tracers
+      use scalars, only: may_day_flag
+      use nc_read_write, only: roms_abort
       use mpi
       use roms_mpi
       use obc_tune
@@ -31,6 +33,7 @@
       call read_inp(ierr)
 
       if (ierr==0) call mpi_setup(ierr)
+      if (ierr/=0) call roms_abort('no start, see the reason above')
 
       tstart=MPI_Wtime()
       if (ierr==0) then
@@ -45,9 +48,8 @@
                                          ! model tunable parameters,
         call init_tracers
 #endif
-        if (ierr == 0) then
-          call roms_thread
-        endif
+        if (ierr /= 0) call roms_abort('no start, see the reason above')
+        call roms_thread
 #ifdef NHMG
       ! write nhmg statistics to fort.10
       call nhmg_clean()
@@ -60,6 +62,7 @@
       call MPI_Finalize (ierr)
 # endif
 
+      if (may_day_flag/=0) stop 1     ! batch jobs must see the failure
       stop
       end
 
@@ -108,9 +111,11 @@
       use particles
       use cstar_output
       use random_output
+      use surf_fields
       use cdr_frc
       use energy_budget
       use tri_solvers
+      use nc_read_write, only: roms_abort
 # if defined(BIOLOGY_BEC2) || defined(MARBL)
       use bec2_params
       use bgc_io
@@ -172,6 +177,7 @@
 
 #ifdef EXACT_RESTART
         call get_init(nrrec-1,2)
+        if (may_day_flag /= 0) goto 99
         call set_depth
 #endif
         call get_init(nrrec, 1)
@@ -227,6 +233,7 @@ CR      write(*,*)  ' -2' MYID
 #endif
       if (do_energy_budget) call init_energy_budget
       if (do_random) call init_random
+      if (do_surf_fields) call init_surf_fields
       if (do_cstar)  call init_cstar
 
       if (may_day_flag /=0 ) goto 99     !-->  EXIT
@@ -236,7 +243,11 @@ CR      write(*,*)  ' -2' MYID
 
       call diag  ! log file output of global norms
 
-  99  return
+      ! 1 is a blow-up, known to all ranks; an input error may concern
+      ! one rank only, and the others would wait for it
+  99  if (may_day_flag>1)
+     &  call roms_abort('no start, see the reason above')
+      return
       end
 
 
@@ -265,6 +276,7 @@ CR      write(*,*)  ' -2' MYID
       use particles
       use surf_flux
       use random_output
+      use surf_fields
       use cstar_output
       use zslice_output
       use basic_output
@@ -428,6 +440,7 @@ CR      write(*,*)  ' -2' MYID
 
       if (do_energy_budget) call wrt_energy_budget
       if (do_random) call wrt_random
+      if (do_surf_fields) call wrt_surf_fields
 #if defined MARBL && defined MARBL_DIAGS
       if (do_cstar)  call wrt_cstar
 #endif

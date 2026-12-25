@@ -137,7 +137,7 @@
 !       print *,'added river_flux',mynode
 !       ierr=nf90_open(ana_grdname,nf90_write,ncid)
         call ncwrite(ncid,'river_flux', rflx(i0:i1,j0:j1))
-        ierr=nf90_close(ncid)
+        call ncclose(ncid,ana_grdname)
 
       else                      ! Not analytical, read from file
          ! Start by checking forcing file for separate variables

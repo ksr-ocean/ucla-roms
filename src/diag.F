@@ -31,8 +31,85 @@ c--#define MAX_BY_VERT_CFL_ONLY
       if (mod(iic,min(i,ninfo)) == 0) then
         call diag_tile (A2d(1,1),A2d(1,2),A2d(1,3)
      &               , A2d(1,4), A2d(1,5), A2d(1,6), A2d(1,7), A2d(1,8) )
+        call check_speed
       endif
       end
+!-----------------------------------------------------------------------------
+      subroutine check_speed
+
+! Stop a run that has blown up. The global sums of diag_tile show a NaN,
+! but neither where it is nor a velocity that is finite and absurd.
+! NaN and Inf are found by their exponent bits, because comparisons with
+! NaN are not reliable under -fp-model fast or -ffast-math.
+
+      use param
+      use dimensions
+      use grid
+      use ocean_vars
+      use scalars
+      use mpi
+
+      implicit none
+
+#include "max_speed.opt"
+
+      integer(kind=8), parameter :: expo = 2047_8*2_8**52
+      integer(kind=8) nbad, allbad
+      integer i,j,k, ie,je, first, ierr
+      character(len=60) place
+
+      ie=nx ; if (east_bnd)  ie=nx+1      ! each face on one rank only
+      je=ny ; if (north_bnd) je=ny+1
+
+      nbad=0
+      do k=1,nz
+        do j=1,ny
+          do i=1,ie
+            if (umask(i,j)>0.5 .and. bad(u(i,j,k,nnew))) then
+              if (nbad==0) write(place,1) 'u =', u(i,j,k,nnew),
+     &                                    i+iSW_corn, j+jSW_corn, k
+              nbad=nbad+1
+            endif
+          enddo
+        enddo
+        do j=1,je
+          do i=1,nx
+            if (vmask(i,j)>0.5 .and. bad(v(i,j,k,nnew))) then
+              if (nbad==0) write(place,1) 'v =', v(i,j,k,nnew),
+     &                                    i+iSW_corn, j+jSW_corn, k
+              nbad=nbad+1
+            endif
+          enddo
+        enddo
+      enddo
+   1  format(A,ES11.3,' at i,j,k =',2I7,I5)
+
+      call MPI_Allreduce(nbad, allbad, 1, MPI_INTEGER8, MPI_SUM,
+     &                                    ocean_grid_comm, ierr)
+      if (allbad>0) then
+        i=nnodes ; if (nbad>0) i=mynode
+        call MPI_Allreduce(i, first, 1, MPI_INTEGER, MPI_MIN,
+     &                                    ocean_grid_comm, ierr)
+        if (mynode==first) then
+          write(*,'(/1x,A,I8,A,I10,A,F6.1,3A/)')
+     &      '### ERROR: BLOW-UP at step', iic, ':', allbad,
+     &      ' wet faces with NaN, Inf or above max_speed =', max_speed,
+     &      ' m/s, one is ', trim(place), '.'
+          call flush(6)
+        endif
+        may_day_flag=1
+        diag_sync=.true.
+      endif
+
+      contains
+        logical function bad(x)
+        real, intent(in) :: x
+        bad = iand(transfer(x,expo),expo)==expo
+        if (max_speed>0.) bad = bad .or. abs(x)>max_speed
+        end function bad
+
+      end subroutine check_speed
+
 !-----------------------------------------------------------------------------
       subroutine diag_tile (dVol,ke,pe, ke2b, ke3bc, kesrf, ub,vb )
 

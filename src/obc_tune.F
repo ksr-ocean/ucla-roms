@@ -362,7 +362,7 @@
         call ncwrite(ncid,'ub_west',  ub_west_avg(j0:j1),(/1,record/))
       endif
       
-      ierr=nf90_close(ncid)    
+      call ncclose(ncid,fname)
 
       navg = 0
 
@@ -448,7 +448,7 @@
      &                            ,'East boundary OBC nudging weight')
       ierr = nf90_put_att(ncid,varid,'units','nondimensional' )
 
-      ierr = nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_obc_tune_file !]
 ! ----------------------------------------------------------------------

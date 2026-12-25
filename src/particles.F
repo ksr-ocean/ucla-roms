@@ -508,7 +508,7 @@
 
       endif
 
-      ierr=nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       if (mynode == 0) then
        write(*,'(6x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)') 
@@ -548,7 +548,7 @@
      
       ierr=nf90_put_att( ncid, nf90_global, 'big_number', big_number )
      
-      ierr = nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_particles_file !]
 !-------------------------------------------------

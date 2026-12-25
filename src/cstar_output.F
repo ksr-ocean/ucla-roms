@@ -431,7 +431,7 @@
           call create_file('_cstar',fname)
           ierr=nf90_open(fname,nf90_write,ncid)
           call def_vars_cstar(ncid)
-          ierr = nf90_close(ncid)
+          call ncclose(ncid,fname)
           record = 0
       endif
 
@@ -492,7 +492,7 @@
           endif
         endif
 
-        ierr=nf90_close (ncid)
+        call ncclose(ncid,fname)
 
         if (mynode == 0) then
           write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')

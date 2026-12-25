@@ -643,7 +643,7 @@
         endif
       enddo
 
-      ierr=nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine do_extract_data  !]
 ! ----------------------------------------------------------------------
@@ -662,7 +662,7 @@
 
       call create_edata_vars(ncid)
 
-      ierr = nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_edata_file !]
 ! ----------------------------------------------------------------------

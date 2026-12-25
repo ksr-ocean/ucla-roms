@@ -87,7 +87,7 @@
           call create_file('_rnd',fname)
           ierr=nf90_open(fname,nf90_write,ncid)
           call def_vars_random(ncid)
-          ierr = nf90_close(ncid)
+          call ncclose(ncid,fname)
           record = 0
         endif
 
@@ -106,7 +106,7 @@
         call ncwrite(ncid,'u_surf',u( 1:i1,j0:j1,nz,nnew),(/1,1,record/))
         call ncwrite(ncid,'v_surf',v(i0:i1, 1:j1,nz,nnew),(/1,1,record/))
 
-        ierr=nf90_close (ncid)
+        call ncclose(ncid,fname)
 
         if (mynode == 0) then
           write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')

@@ -281,7 +281,7 @@
           call create_file('_ekb',fname)
           ierr=nf90_open(fname,nf90_write,ncid)
           call def_vars_energy(ncid)
-          ierr = nf90_close(ncid)
+          call ncclose(ncid,fname)
           record = 0
         endif
         record = record+1
@@ -314,7 +314,7 @@
         call ncwrite(ncid,'ek_dzt',ek_bdg(i0:i1,j0:j1,:,8),(/1,1,1,record/))
         call ncwrite(ncid,'ek_omb',ek_bdg(i0:i1,j0:j1,:,9),(/1,1,1,record/))
 
-        ierr=nf90_close (ncid)
+        call ncclose(ncid,fname)
 
         if (mynode == 0) then
           write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')

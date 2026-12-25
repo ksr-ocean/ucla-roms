@@ -1,0 +1,22 @@
+
+      !-----------------------------------------------------------
+      ! More user inputs for the surface-field output (surf_fields.F).
+      ! Apart from surf_fields.opt, so that case folders which hold
+      ! their own copy of that file still compile.
+      !
+      ! ubar, vbar, surface fluxes, hbls and hbbl; .false. leaves only
+      ! zeta and the top level of u, v, temp and salt
+      logical,parameter :: srf_fluxes = .true.
+
+      ! Mixed layer depth mld: where the density referred to the surface
+      ! exceeds its value at mld_ref_depth [m below the free surface]
+      ! by mld_drho [kg/m3]. No comment behind these two numbers: mpc
+      ! would leave them in single precision.
+      logical,parameter :: srf_mld = .false.
+      real   ,parameter :: mld_ref_depth = 10.
+      real   ,parameter :: mld_drho = 0.03
+
+      ! Steric height steric; zeta-steric is the bottom pressure anomaly
+      logical,parameter :: srf_steric = .false.
+      !
+      !-----------------------------------------------------------
