@@ -457,12 +457,11 @@ CR      write(*,*)  ' -2' MYID
       call diag  ! log file output of global norms
 
       call wrt_his_ocean_vars
+      if (obc_tuning) call adjust_orlanski   ! the restart file needs the new weights
       call wrt_rst_ocean_vars
       call wrt_avg_ocean_vars
 
       if (do_extract) call do_extract_data
-
-      if (obc_tuning)    call adjust_orlanski
 
       if (floats)     call do_particles
 
