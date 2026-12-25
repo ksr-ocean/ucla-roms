@@ -599,6 +599,11 @@
       integer :: i,j,k,m,varid
       integer :: start(4)
 
+      ! The boundary layer depths of an earlier KPP run must not act in
+      ! the slope limits of the isoneutral advection
+      if (allocated(hbls)) hbls=0.
+      if (allocated(hbbl)) hbbl=0.
+
       do m=1,4
         has(m)=nf90_inq_varid(ncid,vars(m),varid)==nf90_noerr
       enddo
