@@ -142,7 +142,9 @@
       public :: init_arrays_gls
       public :: gls_step
       public :: gls_columns
-      public :: gls_exchange
+      public :: get_init_gls
+      public :: def_rst_gls
+      public :: wrt_rst_gls
 
       contains
 
@@ -579,5 +581,117 @@
       ispos = n>=least .and. n<=transfer(huge(q),n)
 
       end function ispos  !]
+! ----------------------------------------------------------------------
+      subroutine get_init_gls(ncid,record)  ![
+      ! Read the turbulent state from an initial or restart file.
+      ! tke,gls missing:  start from the lower limits
+      ! Akv,Akt missing:  start from zero
+      ! An exact restart needs all four.
+      implicit none
+
+      ! inputs
+      integer,intent(in) :: ncid,record
+      ! local
+      character(len=3),parameter :: vars(4)=(/'tke','gls','Akv','Akt'/)
+      logical :: has(4)
+      integer :: i,j,k,m,varid
+      integer :: start(4)
+
+      do m=1,4
+        has(m)=nf90_inq_varid(ncid,vars(m),varid)==nf90_noerr
+      enddo
+      if (has(1).neqv.has(2)) call gls_stop(
+     &    'needs both tke and gls in the initial file, or none')
+      if (has(3).neqv.has(4)) call gls_stop(
+     &    'needs both Akv and Akt in the initial file, or none')
+
+      if (mynode==0) then
+        if (.not.has(1)) write(*,'(1x,2A)') 'WARNING: get_init_gls: ',
+     &    'no tke,gls in the initial file, start from lower limits'
+        if (.not.has(3)) write(*,'(1x,2A)') 'WARNING: get_init_gls: ',
+     &    'no Akv,Akt in the initial file, start from zero'
+      endif
+#ifdef EXACT_RESTART
+      if (forw_start==1 .and. .not.all(has)) then
+        if (mynode==0) write(*,'(1x,2A)') 'WARNING: get_init_gls: ',
+     &    'NOT an exact restart, proceeding with forward step'
+        forw_start=ntstart
+        iic=0                  ! see get_init
+      endif
+#endif
+
+      start=(/1,1,1,record/)
+      if (has(1)) then
+        call ncread(ncid,'tke',tke(i0:i1,j0:j1,:),start)
+        call ncread(ncid,'gls',gls(i0:i1,j0:j1,:),start)
+# ifdef MASKING
+        ! Land is part of the column solver, which divides by tke,gls
+        do k=0,nz
+          do j=j0,j1
+            do i=i0,i1
+              if (rmask(i,j)<=0.) then
+                if (.not.ispos(tke(i,j,k),1)) tke(i,j,k)=tke_min
+                if (.not.ispos(gls(i,j,k),1)) gls(i,j,k)=eps_min
+              endif
+            enddo
+          enddo
+        enddo
+# endif
+      endif
+      if (has(3)) then
+        call ncread(ncid,'Akv',Akv(i0:i1,j0:j1,:),start)
+        call ncread(ncid,'Akt',Akt(i0:i1,j0:j1,:),start)
+      endif
+# ifdef EXCHANGE
+      call exchange_xxx(tke,gls,Akv,Akt)
+# endif
+      call gls_check_state
+
+      end subroutine get_init_gls  !]
+! ----------------------------------------------------------------------
+      subroutine def_rst_gls(ncid)  ![
+      ! Define the variables of the restart file
+      implicit none
+      integer,intent(in) :: ncid
+
+      call def_w(ncid,'tke','turbulent kinetic energy',
+     &                      'meter2 second-2',nf90_double)
+      call def_w(ncid,'gls','dissipation rate of tke',
+     &                      'meter2 second-3',nf90_double)
+      call def_w(ncid,'Akv','vertical viscosity coefficient',
+     &                      'meter2 second-1',nf90_double)
+      call def_w(ncid,'Akt','vertical tracer conductivity coefficient',
+     &                      'meter2 second-1',nf90_double)
+
+      end subroutine def_rst_gls  !]
+! ----------------------------------------------------------------------
+      subroutine def_w(ncid,name,long_name,units,prec)  ![
+      ! Define one variable at w-points
+      implicit none
+      integer,intent(in)          :: ncid,prec
+      character(len=*),intent(in) :: name,long_name,units
+      ! local
+      integer :: varid,ierr
+
+      varid=nccreate(ncid,name,(/dn_xr,dn_yr,dn_zw,dn_tm/),
+     &                         (/xi_rho,eta_rho,nz+1,0/),prec)
+      ierr=nf90_put_att(ncid,varid,'long_name',long_name)
+      ierr=nf90_put_att(ncid,varid,'units',units)
+
+      end subroutine def_w  !]
+! ----------------------------------------------------------------------
+      subroutine wrt_rst_gls(ncid,record)  ![
+      implicit none
+      integer,intent(in) :: ncid,record
+      ! local
+      integer :: start(4)
+
+      start=(/1,1,1,record/)
+      call ncwrite(ncid,'tke',tke(i0:i1,j0:j1,:),start)
+      call ncwrite(ncid,'gls',gls(i0:i1,j0:j1,:),start)
+      call ncwrite(ncid,'Akv',Akv(i0:i1,j0:j1,:),start)
+      call ncwrite(ncid,'Akt',Akt(i0:i1,j0:j1,:),start)
+
+      end subroutine wrt_rst_gls  !]
 ! ----------------------------------------------------------------------
       end module gls_mixing
