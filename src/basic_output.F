@@ -15,6 +15,7 @@
       use diagnostics
       use scalars
       use ocean_vars
+      use gls_mixing
       implicit none
       private
 
@@ -312,6 +313,7 @@
         endif
         if (wrt_Akv) call ncwrite(ncid,vname(1,indxAkv),Akv(i0:i1,j0:j1,:),start)
         if (wrt_Akt) call ncwrite(ncid,vname(1,indxAkt),Akt(i0:i1,j0:j1,:),start)
+        if (gls_on)  call wrt_his_gls(ncid,start)
 
         start(3)=rec_his                                      ! back to 2D vars
 # ifdef LMD_KPP
@@ -569,6 +571,7 @@
 # endif
 #endif
 
+        if (gls_on)     call wrt_rst_gls(ncid,rec_rst)
         if (obc_tuning) call wrt_rst_tune(ncid,rec_rst)
         if (diag_pflx)  call wrt_rst_diag_slow(ncid,rec_rst)
 
@@ -741,6 +744,7 @@
         ierr = nf90_put_att(ncid,varid,'long_name',text_lname)
         ierr = nf90_put_att(ncid,varid,'units',vname(3,indxAkt))
       endif
+      if (gls_on .and. .not.avg) call def_his_gls(ncid)
 
 # ifdef LMD_KPP
       if ( (wrt_Hbls .and. .not. avg) .or. (wrt_avg_Hbls .and. avg) ) then                                   ! depth of surface planetary boundary layer.
@@ -867,6 +871,7 @@
       ierr = nf90_put_att(ncid,varid,'long_name',vname(2,indxHbbl))
       ierr = nf90_put_att(ncid,varid,'units',vname(3,indxHbbl))
 # endif
+      if (gls_on) call def_rst_gls(ncid)
 
       if (diag_pflx) then
         varid = nccreate(ncid,'u_slow',(/dn_xu,dn_yr,dn_zr,dn_tm/),

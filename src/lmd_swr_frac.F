@@ -17,6 +17,7 @@
 
       use param
       use mixing
+      use gls_mixing, only: gls_on,gls_jwt
       use ocean_vars
       use roms_mpi
 
@@ -48,6 +49,7 @@
       r1(5)=0.78
                      ! set Jerlov water type to assign everywhere
       Jwt=1          ! (an integer from 1 to 5).
+      if (gls_on) Jwt=gls_jwt
 
       attn1=-1./mu1(Jwt)
       attn2=-1./mu2(Jwt)

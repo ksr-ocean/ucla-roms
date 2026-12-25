@@ -12,6 +12,7 @@
       use eos_vars,          only: init_arrays_eos_vars
       use surf_flux,         only: init_arrays_surf_flx
       use mixing,            only: init_arrays_mixing
+      use gls_mixing,        only: gls_on,init_arrays_gls
       use work_mod,          only: init_arrays_work_mod
       use boundary,          only: init_arrays_boundary
       use pipe_frc,          only: init_arrays_pipes
@@ -66,6 +67,7 @@
 ! coefficients (see "mixing") to their background values.
 
       call init_arrays_mixing
+      if (gls_on) call init_arrays_gls
       call init_arrays_work_mod   ! DevinD added this here to allocate
       call init_arrays_boundary
 

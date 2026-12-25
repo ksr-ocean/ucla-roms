@@ -1,0 +1,21 @@
+
+      ! ****************************************************************
+      ! User inputs
+
+      ! Vertical mixing by the k-epsilon scheme instead of KPP.
+      ! The LMD_* keys in cppdefs.opt may stay defined: no part of KPP
+      ! is called when gls_on=.true.
+      logical,public,parameter :: gls_on     = .false.
+
+      ! Jerlov water type (1-5) for the short-wave radiation when
+      ! gls_on=.true.  Without k-epsilon lmd_swr_frac.F uses type 1.
+      integer,public,parameter :: gls_jwt    = 4
+
+      ! Extra fields in the history file (all at w-points)
+      logical,public,parameter :: wrt_tke    = .false. ! turbulent kinetic energy
+      logical,public,parameter :: wrt_gls    = .false. ! its dissipation rate, epsilon
+      logical,public,parameter :: wrt_Lscale = .false. ! turbulent length scale
+
+      ! End of user inputs
+      ! ****************************************************************
+

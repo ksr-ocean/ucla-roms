@@ -206,6 +206,8 @@
         enddo                    ! then either one of them, or both may
       endif                      ! be overwritten by nontrivial values.
 
+#include "ana_smflux.h"
+
       end subroutine ana_smflux !]
 ! ----------------------------------------------------------------------
       subroutine ana_srflux ![
@@ -240,6 +242,8 @@
             stflx(i,j,isalt)=0.
           enddo
         enddo
+
+#include "ana_stflux.h"
 
       end subroutine ana_stflux !]
 ! ---------------------------------------------------------------------

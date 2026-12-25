@@ -174,7 +174,6 @@
 #   ifdef MASKING
      &                                            *rmask(i,j)
 #   endif
-#  if defined LMD_KPP || defined LMD_BKPP || defined LMD_RIMIX
           enddo
         enddo
 
@@ -192,15 +191,12 @@ c**         dpth=z_w(i,j,N)-0.5*(z_r(i,j,k+1)+z_r(i,j,k))
 #   ifdef MASKING
      &                   *rmask(i,j)
 #   endif
-#  endif
           enddo
         enddo
-#  if defined LMD_KPP || defined LMD_BKPP || defined LMD_RIMIX
         do i=1-bf,nx+bf
           bvf(i,j,nz)=bvf(i,j,nz-1)
           bvf(i,j,0 )=bvf(i,j,   1)
         enddo
-#  endif
 
 # else /* NONLIN_EOS */
 
@@ -228,11 +224,14 @@ c**         dpth=z_w(i,j,N)-0.5*(z_r(i,j,k+1)+z_r(i,j,k))
 #  endif
           enddo
         enddo
-#  if defined LMD_KPP || defined LMD_BKPP || defined LMD_RIMIX
         cff=g/rho0
         do k=1,nz-1
           do i=1-bf,nx+bf
+#  ifdef SPLIT_EOS
+            bvf(i,j,k)=cff*(rho1(i,j,k)-rho1(i,j,k+1))
+#  else
             bvf(i,j,k)=cff*(rho(i,j,k)-rho(i,j,k+1))
+#  endif
      &                     /(z_r(i,j,k+1)-z_r(i,j,k))
           enddo
         enddo
@@ -240,7 +239,6 @@ c**         dpth=z_w(i,j,N)-0.5*(z_r(i,j,k+1)+z_r(i,j,k))
           bvf(i,j,nz)=bvf(i,j,nz-1)
           bvf(i,j,0 )=bvf(i,j,   1)
         enddo
-#  endif
 # endif /* NONLIN_EOS */
 
 ! Computation of 2-way averaged densities for barotropic mode.

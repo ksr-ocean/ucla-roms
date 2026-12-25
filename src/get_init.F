@@ -14,6 +14,7 @@
       use roms_mpi
       use analytical
       use mixing
+      use gls_mixing, only: gls_on,get_init_gls
       use ocean_vars
       use basic_output
       use scalars
@@ -484,6 +485,12 @@ c--#define VERBOSE
 
 #endif /* SOLVE3D */
 
+      if (gls_on .and. tindx==1) then
+        call get_init_gls(ncid,record)
+#ifdef EXACT_RESTART
+        if (init_type==exact_rst.and.forw_start/=1) init_type=apprx_rst
+#endif
+      endif
       if (diag_pflx)  call get_init_slow(ncid,record,tindx)
       if (obc_tuning) call get_init_tune(ncid,record)
 
