@@ -1,0 +1,20 @@
+! Dimensions of Physical Grid and array dimensions:
+!----------- -- -------- ---- --- ----- -----------
+! LLm   Number of the internal points of the PHYSICAL grid in XI-
+! MMm   and ETA-directions, excluding physical side boundary points,
+!       periodic ghost points, and MPI-margins (if any).
+! NP_XI,  NP_ETA     number of MPI subdomains in XI-, ETA-directions;
+
+      integer, parameter :: LLm=48, MMm=48, N=32
+
+      integer, parameter :: NP_XI  = 2, NP_ETA = 2
+      integer, parameter :: NSUB_X = 1, NSUB_E = 1
+
+      integer, parameter :: nt = 2
+      integer, parameter :: nt_passive = 0
+
+      ! Water level at the start [m] and depth of the land cells [m].
+      ! ini_slosh: tilted surface over stratified water instead of rest.
+      real, parameter :: ini_level  = 0.5
+      real, parameter :: land_depth = 10.
+      logical, parameter :: ini_slosh = .false.

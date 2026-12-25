@@ -1,0 +1,25 @@
+/* This is "cppdefs.opt": MODEL CONFIGURATION FILE
+   ==== == ============ ===== ============= ==== */
+
+/* Non-hydrostatic water at rest beside land */
+
+# define NHMG
+
+# define ANA_GRID
+# define ANA_INITIAL
+# define ANA_SURFLUX
+
+        /* Basics */
+# define SOLVE3D
+# define UV_ADV
+# define UV_COR
+# define SALINITY     /* linear equation of state */
+
+        /* Mixing */
+# define UV_VIS2
+# define TS_DIF2
+
+        /* Grid Configuration */
+# define MASKING
+
+#include "set_global_definitions.h"
