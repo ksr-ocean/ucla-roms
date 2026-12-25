@@ -627,6 +627,7 @@
       endif
       ! add force file info to output nc
       if (mynode == 0) then
+        forcing_version = ''   ! stays empty if the file has no data_source
         ierr = nf90_get_att(ncid,nf90_global,'data_source',forcing_version)
         ! if forcing netcdf has information
         if (len(trim(forcing_version)) /= 0) then
@@ -710,6 +711,7 @@
       endif
       ! add force file info to output nc
 !      if (mynode == 0) then
+      forcing_version = ''     ! stays empty if the file has no data_source
       ierr = nf90_get_att(ncid,nf90_global,'data_source',forcing_version)
         ! if forcing netcdf has information
       if (len(trim(forcing_version)) /= 0) then

@@ -275,6 +275,7 @@
 
       ! add tide info to forcing attributes - embedded in here due to tides init
       if (mynode == 0) then
+        info = ''              ! stays empty if the file has no data_source
         ierr = nf90_get_att(ncid,nf90_global,'data_source',info)
         if (len(trim(info)) /= 0) then
           if (index(force_info,info) == 0) then
