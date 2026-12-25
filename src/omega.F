@@ -58,18 +58,6 @@
 
       Wi(1:nx,1:ny,0)=0.
 
-      if (cdr_source.and.cdr_volume) then
-        do cidx=1,cdr_nprf
-          icdr = cdr_icdr(cidx)
-          i = cdr_iloc(cidx)
-          j = cdr_iloc(cidx)
-          do k=1,nz
-            Wi(i,j,k)=Wi(i,j,k-1)
-     &         + cdr_vol(icdr)*cdr_prf(cidx,k)
-          enddo
-        enddo
-      endif
-
       do j=1,ny
 
       !!! For NHMG pipes, the flux needs to be out of the bottom.
@@ -91,6 +79,20 @@
      &             +max(FlxV(i,j+1,k),0.)-min(FlxV(i,j,k),0.)
           enddo
         enddo
+
+        if (cdr_source.and.cdr_volume) then
+          do cidx=1,cdr_nprf
+            if (cdr_jloc(cidx)==j) then
+              icdr = cdr_icdr(cidx)
+              i = cdr_iloc(cidx)
+              cff = 0.
+              do k=1,nz
+                cff = cff + cdr_vol(icdr)*cdr_prf(cidx,k)
+                Wi(i,j,k)=Wi(i,j,k) + cff
+              enddo
+            endif
+          enddo
+        endif
 
        ! rain water
         do i=1,nx
