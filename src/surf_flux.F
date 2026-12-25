@@ -86,11 +86,11 @@
 #endif
 
       if (sflx_avg) then
-        if (wrt_smflx) allocate(sustr_avg(1:i1,j0:j1))
-        if (wrt_smflx) allocate(svstr_avg(i0:i1,1:j1))
-        if (wrt_stflx) allocate(stflx_avg(i0:i1,j0:j1,nt))
-        if (wrt_srflx) allocate(srflx_avg(i0:i1,j0:j1))
-        if (wrt_swflx) allocate(swflx_avg(i0:i1,j0:j1))
+        if (wrt_smflx) allocate(sustr_avg(1:i1,j0:j1),source=0.)
+        if (wrt_smflx) allocate(svstr_avg(i0:i1,1:j1),source=0.)
+        if (wrt_stflx) allocate(stflx_avg(i0:i1,j0:j1,nt),source=0.)
+        if (wrt_srflx) allocate(srflx_avg(i0:i1,j0:j1),source=0.)
+        if (wrt_swflx) allocate(swflx_avg(i0:i1,j0:j1),source=0.)
       endif
 
       end subroutine init_arrays_surf_flx  !]

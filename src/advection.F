@@ -26,8 +26,10 @@
       ! Leonard, (1995): Order of accuracy of QUICK and related convection-diffusion schemes
       real,parameter :: coef_up3 = 1./6. 
       real,parameter :: coef_c4  = 1./12.
-      real,parameter :: delta = 0.1666666666666667 !! delta=0.125
-      real,parameter :: gamma = 0.3333333333333333 !! gamma=0.25
+      ! (delta=0.125, gamma=0.25 in the original scheme. mpc drops the
+      ! double precision of a constant in a long line with a comment.)
+      real,parameter :: delta = 0.1666666666666667
+      real,parameter :: gamma = 0.3333333333333333
 
       real,allocatable,dimension(:,:) :: wrk1
       real,allocatable,dimension(:,:) :: wrk2
