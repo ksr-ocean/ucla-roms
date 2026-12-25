@@ -9,6 +9,7 @@
       use nhmg
 #endif
       use tracers, only: init_tracers
+      use scalars, only: may_day_flag
       use mpi
       use roms_mpi
       use obc_tune
@@ -60,6 +61,7 @@
       call MPI_Finalize (ierr)
 # endif
 
+      if (may_day_flag/=0) stop 1     ! batch jobs must see the failure
       stop
       end
 
