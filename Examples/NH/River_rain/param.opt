@@ -1,0 +1,20 @@
+! Dimensions of Physical Grid and array dimensions:
+!----------- -- -------- ---- --- ----- -----------
+! LLm   Number of the internal points of the PHYSICAL grid in XI-
+! MMm   and ETA-directions, excluding physical side boundary points,
+!       periodic ghost points, and MPI-margins (if any).
+! NP_XI,  NP_ETA     number of MPI subdomains in XI-, ETA-directions;
+
+      integer, parameter :: LLm=80, MMm=80, N=16
+
+      integer, parameter :: NP_XI  = 2, NP_ETA = 2
+      integer, parameter :: NSUB_X = 1, NSUB_E = 1
+
+      integer, parameter :: nt = 2
+      integer, parameter :: nt_passive = 0
+
+      ! Rain [m/s] (0: river and pipe only, then temperature and
+      ! salinity must stay uniform), temperature and salinity of the
+      ! basin, the river and the pipe
+      real, parameter :: rain = 1.e-5
+      real, parameter :: t_all = 16., s_all = 34.5

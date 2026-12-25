@@ -1,0 +1,27 @@
+/* This is "cppdefs.opt": MODEL CONFIGURATION FILE
+   ==== == ============ ===== ============= ==== */
+
+/* Non-hydrostatic: a river, a pipe and rain fill a closed basin */
+
+# define NHMG
+# define NH_IMPLICIT_FS   /* without it: fast barotropic steps */
+# define EXACT_RESTART    /* the check reads the restart file */
+
+# define ANA_GRID
+# define ANA_INITIAL
+# define ANA_SURFLUX
+
+        /* Basics */
+# define SOLVE3D
+# define UV_ADV
+# define UV_COR
+# define SALINITY     /* linear equation of state */
+
+        /* Mixing */
+# define UV_VIS2
+# define TS_DIF2
+
+        /* Grid Configuration */
+# define MASKING
+
+#include "set_global_definitions.h"
