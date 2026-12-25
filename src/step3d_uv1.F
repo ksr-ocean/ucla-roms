@@ -469,7 +469,17 @@
       enddo
 
 #  ifdef NH_IMPLICIT_FS
+      if (diag_uv) wbot(1:nx,1:ny)=w(1:nx,1:ny,nz,nnew)   ! scratch
       call implicit_fs_surface_flux   ! Robin: scale w* at the surface by dzw/(dzw+beta)
+      if (diag_uv) then               ! its change of w: 2D/3D coupling
+        do j=1,ny
+          do i=1,nx
+            Wdiag(i,j,nz,iwcpl) = Wdiag(i,j,nz,iwcpl)
+     &             + (w(i,j,nz,nnew)-wbot(i,j))
+     &               * dxdyi(i,j)*0.5*Hz(i,j,nz)/dt
+          enddo
+        enddo
+      endif
 #  endif
       ! provisional bottom-face flux: the force on the bottom half-cell
       ! as a flux (the surface conversion above), removed by the

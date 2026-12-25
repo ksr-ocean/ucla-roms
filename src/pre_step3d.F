@@ -454,35 +454,7 @@
 #else
 #  define NHD_PRED(a) (1.5*a(i,j,k,iprec2)-0.5*a(i,j,k,iprec1))
 #endif
-      if (nh_trends>=2) then       ! NH prsgrd from the stored trends
-        do k=1,nz
-          do j=1,ny
-            do i=1,nx
-              u(i,j,k,nnew) = u(i,j,k,nnew)
-     &            + NHD_PRED(nhdu)*dtau
-     &            /(0.5*(Hz_fwd(i,j,k) + Hz_fwd(i-1,j,k))) * pn_u(i,j)
-            enddo
-          enddo
-
-          do j=1,ny
-            do i=1,nx
-              v(i,j,k,nnew) = v(i,j,k,nnew)
-     &            + NHD_PRED(nhdv)*dtau
-     &            /(0.5*(Hz_fwd(i,j,k) + Hz_fwd(i,j-1,k))) * pm_v(i,j)
-            enddo
-          enddo
-
-          do j=1,ny
-            do i=1,nx
-              w(i,j,k,nnew) = w(i,j,k,nnew)
-     &            + NHD_PRED(nhdw)*dtau
-     &            * (pm(i,j)*pn(i,j))
-            enddo
-          enddo
-        enddo
-
-#undef NHD_PRED
-      else  !! instead of using AB2 to extrapolate the nh pressure gradient from corrector steps, we project here
+      ! layer thickness outside the edges, for the velocities on them
       if (west_bnd) then
         do k=1,nz
           do j=1,ny
@@ -512,6 +484,35 @@
         enddo
       endif
 
+      if (nh_trends>=2) then       ! NH prsgrd from the stored trends
+        do k=1,nz
+          do j=1,ny
+            do i=1,nx
+              u(i,j,k,nnew) = u(i,j,k,nnew)
+     &            + NHD_PRED(nhdu)*dtau
+     &            /(0.5*(Hz_fwd(i,j,k) + Hz_fwd(i-1,j,k))) * pn_u(i,j)
+            enddo
+          enddo
+
+          do j=1,ny
+            do i=1,nx
+              v(i,j,k,nnew) = v(i,j,k,nnew)
+     &            + NHD_PRED(nhdv)*dtau
+     &            /(0.5*(Hz_fwd(i,j,k) + Hz_fwd(i,j-1,k))) * pm_v(i,j)
+            enddo
+          enddo
+
+          do j=1,ny
+            do i=1,nx
+              w(i,j,k,nnew) = w(i,j,k,nnew)
+     &            + NHD_PRED(nhdw)*dtau
+     &            * (pm(i,j)*pn(i,j))
+            enddo
+          enddo
+        enddo
+
+#undef NHD_PRED
+      else  !! instead of using AB2 to extrapolate the nh pressure gradient from corrector steps, we project here
 !    At the end of the tridiag solves, the velocities are in m/s
 !    Multiply u,v,w to get back fluxes for use inside mg_solve
         do k=1,nz
