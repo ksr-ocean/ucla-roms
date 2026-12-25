@@ -285,6 +285,7 @@
       use roms_mpi
 #ifdef NH_IMPLICIT_FS
       use implicit_fs, only: DU_half, DV_half
+      use river_frc, only: river_source,river_transport_2d
 #endif
 
       implicit none
@@ -297,6 +298,10 @@
       kbak=knew-1
       if (kbak < 1) kbak=4
 # endif
+
+#ifdef NH_IMPLICIT_FS
+      if (river_source) call river_transport_2d(DU_half,DV_half)
+#endif
 
       do j=j0,j1      ! big j-loop
 

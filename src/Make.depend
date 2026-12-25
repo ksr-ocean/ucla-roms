@@ -5,7 +5,7 @@ tracers.o : tracers.F tracers.opt bgc_tracers_indx.opt set_global_definitions.h 
 boundary.o : boundary.F set_global_definitions.h cppdefs.opt scalars.o tracers.o roms_mpi.o dimensions.o roms_read_write.o param.o 
 comm_vars.o : comm_vars.F set_global_definitions.h cppdefs.opt param.o 
 coupling.o : coupling.F set_global_definitions.h cppdefs.opt scalars.o dimensions.o param.o 
-implicit_fs.o : implicit_fs.F set_global_definitions.h cppdefs.opt boundary.o roms_mpi.o coupling.o ocean_vars.o grid.o scalars.o dimensions.o param.o 
+implicit_fs.o : implicit_fs.F set_global_definitions.h cppdefs.opt surf_flux.o pipe_frc.o cdr_frc.o river_frc.o boundary.o roms_mpi.o coupling.o ocean_vars.o grid.o scalars.o dimensions.o param.o 
 diag_vars.o : diag_vars.F set_global_definitions.h cppdefs.opt 
 eos_vars.o : eos_vars.F set_global_definitions.h cppdefs.opt scalars.o dimensions.o param.o 
 grid.o : grid.F ana_grid.h set_global_definitions.h cppdefs.opt roms_mpi.o scalars.o pipe_frc.o roms_read_write.o dimensions.o nc_read_write.o param.o 

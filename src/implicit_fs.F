@@ -28,7 +28,11 @@
 ! with U_theta = theta U(n+1) + (1-theta) U(n) = DU_avg2 (tracer fluxes)
 ! and DU_avg1 = U(n+1), so step3d_uv2, set_depth and
 ! the tracer step work unchanged.  The split-explicit barotropic step is
-! bypassed (main.F); set_HUV1 replaces the predictor's depth-mean
+! bypassed (main.F). Rain, pipes and releases, which it added to the
+! sea level, are the volume source E = vsrc*pm*pn: they enter the
+! kinematic condition, hence the right-hand side of the Robin condition
+! [(1-theta) w_s(n) + theta w*_s + E], and zeta(n+1). Rivers enter
+! through the transports of the river faces.  set_HUV1 replaces the predictor's depth-mean
 ! transports by an AB2 extrapolation of the implicit ones (DU_half), as
 ! the standard code does with the fast-averaged ones; the predictor uses
 ! the extrapolated NH trend as before.
@@ -61,6 +65,11 @@
       use coupling
       use roms_mpi
       use boundary
+      use surf_flux, only: swflx
+      use pipe_frc,  only: pipe_source,pipe_idx,pipe_flx
+      use cdr_frc,   only: cdr_source,cdr_volume,cdr_nprf,cdr_icdr,
+     &                     cdr_iloc,cdr_jloc,cdr_vol,cdr_prf
+      use river_frc, only: river_source,river_transport_2d
 #ifdef NH_IMPLICIT_FS
       use mg_namelist, only: robin_beta, surface_neumann, sfcfac,
      &                       obcrob_u, obcrob_v
@@ -71,9 +80,12 @@
       private
 #ifdef NH_IMPLICIT_FS
 
-      real, public :: theta_fs = 0.6    ! implicitness of the surface (0.5 = CN,
-                                        ! undamped: unstable on LOCK); env THETA_FS overrides
+      ! implicitness of the surface (0.5 = CN, undamped: unstable on LOCK);
+      ! env THETA_FS overrides. (mpc drops the double precision of a
+      ! constant in a long line with a comment.)
+      real, public :: theta_fs = 0.6
       real, allocatable, dimension(:,:) :: Un, Vn   ! transports at time n
+      real, allocatable, dimension(:,:) :: vsrc     ! water added [m^3/s]
       real, allocatable, dimension(:,:), public :: DU_half, DV_half  ! predictor target transports
 
       public :: init_implicit_fs, implicit_fs_surface_flux,
@@ -94,6 +106,7 @@
         call MPI_Abort(MPI_COMM_WORLD,1,i)
       endif
       robin_beta = theta_fs*theta_fs*g*dt*dt
+      allocate( vsrc(nx,ny) ) ; vsrc=0.
       allocate( Un(GLOBAL_2D_ARRAY) ) ; Un=0.
       allocate( Vn(GLOBAL_2D_ARRAY) ) ; Vn=0.
       allocate( DU_half(GLOBAL_2D_ARRAY) ) ; DU_half=DU_avg1
@@ -154,12 +167,14 @@
       real, dimension(0:max(nx,ny)+1) :: ubt
       th=theta_fs
       Un=DU_avg1 ; Vn=DV_avg1              ! U(n), kept for finish
+      if (river_source) call river_transport_2d(Un,Vn)  ! today's flow
+      call volume_sources
       do j=1,ny
         do i=1,nx
           dzwtop=0.5*Hz(i,j,nz)
           wsn=-( Un(i+1,j)-Un(i,j)+Vn(i,j+1)-Vn(i,j) )
           w(i,j,nz,nnew)=( w(i,j,nz,nnew)*dzwtop
-     &                    -th*(1.-th)*g*dt*dt*wsn )/(dzwtop+robin_beta)
+     &       -th*g*dt*dt*((1.-th)*wsn+vsrc(i,j)) )/(dzwtop+robin_beta)
         enddo
       enddo
 #ifdef OBC_M2FLATHER
@@ -200,6 +215,7 @@
       if (west_bnd.and.obc_west) then
         do j=1,ny
           w(1,j,nz,nnew)=(zeta_west(j)-zeta(1,j,kstp))/(dt*pm(1,j)*pn(1,j))
+     &                                        -vsrc(1,j)
         enddo
         call set_face_transport(1,1,ny,ubar_west,.true.)
       endif
@@ -207,12 +223,14 @@
         do j=1,ny
           w(nx,j,nz,nnew)=(zeta_east(j)-zeta(nx,j,kstp))
      &                                        /(dt*pm(nx,j)*pn(nx,j))
+     &                                        -vsrc(nx,j)
         enddo
         call set_face_transport(nx+1,1,ny,ubar_east,.true.)
       endif
       if (south_bnd.and.obc_south) then
         do i=1,nx
           w(i,1,nz,nnew)=(zeta_south(i)-zeta(i,1,kstp))/(dt*pm(i,1)*pn(i,1))
+     &                                        -vsrc(i,1)
         enddo
         call set_face_transport(1,1,nx,vbar_south,.false.)
       endif
@@ -220,6 +238,7 @@
         do i=1,nx
           w(i,ny,nz,nnew)=(zeta_north(i)-zeta(i,ny,kstp))
      &                                        /(dt*pm(i,ny)*pn(i,ny))
+     &                                        -vsrc(i,ny)
         enddo
         call set_face_transport(ny+1,1,nx,vbar_north,.false.)
       endif
@@ -227,10 +246,34 @@
       end subroutine implicit_fs_surface_flux  !]
 
 !----------------------------------------------------------------------
+      subroutine volume_sources  ![
+      ! Water added to the columns [m^3/s], as in step2d_FB
+      implicit none
+      integer :: i,j,m
+      do j=1,ny
+        do i=1,nx
+          vsrc(i,j)=swflx(i,j)*dm_r(i,j)*dn_r(i,j)
+          if (pipe_source) then
+            if (pipe_idx(i,j)>0) vsrc(i,j)=vsrc(i,j)+pipe_flx(i,j)
+          endif
+# ifdef MASKING
+          vsrc(i,j)=vsrc(i,j)*rmask(i,j)
+# endif
+        enddo
+      enddo
+      if (cdr_source.and.cdr_volume) then
+        do m=1,cdr_nprf
+          i=cdr_iloc(m) ; j=cdr_jloc(m)
+          vsrc(i,j)=vsrc(i,j)+cdr_vol(nint(cdr_icdr(m)))*sum(cdr_prf(m,:))
+        enddo
+      endif
+      end subroutine volume_sources  !]
+
+!----------------------------------------------------------------------
       subroutine implicit_fs_finish  ![
       ! corrector, after the projection: u,v(nnew) hold dz*u, dz*v.
       ! Final transports -> DU_avg1; U_theta -> DU_avg2, and
-      ! zeta(knew) = zeta(kstp) - dt div(DU_avg2) exactly.
+      ! zeta(knew) = zeta(kstp) - dt [div(DU_avg2) - vsrc] exactly.
       implicit none
       integer :: i,j,k
       real :: th
@@ -260,7 +303,8 @@
         do i=1,nx
           zeta(i,j,knew)=( zeta(i,j,kstp) - dt*pm(i,j)*pn(i,j)*(
      &                       DU_avg2(i+1,j)-DU_avg2(i,j)
-     &                      +DV_avg2(i,j+1)-DV_avg2(i,j) ) )*rmask(i,j)
+     &                      +DV_avg2(i,j+1)-DV_avg2(i,j)
+     &                      -vsrc(i,j) ) )*rmask(i,j)
         enddo
       enddo
       call zetabc(zeta(:,:,knew))

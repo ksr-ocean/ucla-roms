@@ -403,6 +403,9 @@
         enddo
       enddo
 
+      ! but the river faces carry their water
+      if (river_source) call river_velocity(u(:,:,:,nnew),v(:,:,:,nnew))
+
       ! Nor in land columns: the projection would turn it into a
       ! current in the water nearby.
       if (nh_land_closed) then

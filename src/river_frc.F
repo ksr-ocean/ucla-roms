@@ -58,6 +58,8 @@
       public river_peak_flow
       public river_transport_2d
       public river_transport_3d
+      public river_flux_3d
+      public river_velocity
 
       contains
 
@@ -275,15 +277,26 @@
       end subroutine river_transport_2d  !]
 ! ----------------------------------------------------------------------
       subroutine river_transport_3d  ![
-      ! Volume [m3/s] through the river faces in the predictor, spread
-      ! over the column as the river's heat and salt in river_tfluxes
+      ! Volume [m3/s] through the river faces in the predictor
       implicit none
+
+      if (.not.river_exact_vol) return
+      call river_flux_3d(FlxU,FlxV)
+
+      end subroutine river_transport_3d  !]
+! ----------------------------------------------------------------------
+      subroutine river_flux_3d(FU,FV)  ![
+      ! Volume [m3/s] through the river faces, spread over the column as
+      ! the river's heat and salt in river_tfluxes
+      implicit none
+
+      ! Import/export
+      real,dimension(GLOBAL_2D_ARRAY,nz),intent(inout) :: FU,FV
 
       ! local
       integer :: i,j,k,ir
       real    :: dep,vel
 
-      if (.not.river_exact_vol) return
       do j=j0,j1
         do i=1,i1
           if (abs(riv_uflx(i,j)).gt.1e-3) then
@@ -292,7 +305,7 @@
             ir  = nint(riv_uflx(i,j)/10)
             vel = riv_vol(ir)*(riv_uflx(i,j)-10*ir)/dep
             do k=1,nz
-              FlxU(i,j,k) = 0.5*(Hz(i-1,j,k)+Hz(i,j,k))*vel
+              FU(i,j,k) = 0.5*(Hz(i-1,j,k)+Hz(i,j,k))*vel
             enddo
           endif
         enddo
@@ -305,13 +318,47 @@
             ir  = nint(riv_vflx(i,j)/10)
             vel = riv_vol(ir)*(riv_vflx(i,j)-10*ir)/dep
             do k=1,nz
-              FlxV(i,j,k) = 0.5*(Hz(i,j-1,k)+Hz(i,j,k))*vel
+              FV(i,j,k) = 0.5*(Hz(i,j-1,k)+Hz(i,j,k))*vel
             enddo
           endif
         enddo
       enddo
 
-      end subroutine river_transport_3d  !]
+      end subroutine river_flux_3d  !]
+! ----------------------------------------------------------------------
+      subroutine river_velocity(uu,vv)  ![
+      ! Velocity [m/s] on the river faces, uniform over the column
+      implicit none
+
+      ! Import/export
+      real,dimension(GLOBAL_2D_ARRAY,nz),intent(inout) :: uu,vv
+
+      ! local
+      integer :: i,j,ir
+      real    :: dep
+
+      do j=j0,j1
+        do i=1,i1
+          if (abs(riv_uflx(i,j)).gt.1e-3) then
+            dep = 0.5*( z_w(i-1,j,nz)-z_w(i-1,j,0)
+     &                 +z_w(i  ,j,nz)-z_w(i  ,j,0) )
+            ir  = nint(riv_uflx(i,j)/10)
+            uu(i,j,:) = riv_vol(ir)*(riv_uflx(i,j)-10*ir)/(dn_u(i,j)*dep)
+          endif
+        enddo
+      enddo
+      do j=1,j1
+        do i=i0,i1
+          if (abs(riv_vflx(i,j)).gt.1e-3) then
+            dep = 0.5*( z_w(i,j-1,nz)-z_w(i,j-1,0)
+     &                 +z_w(i,j  ,nz)-z_w(i,j  ,0) )
+            ir  = nint(riv_vflx(i,j)/10)
+            vv(i,j,:) = riv_vol(ir)*(riv_vflx(i,j)-10*ir)/(dm_v(i,j)*dep)
+          endif
+        enddo
+      enddo
+
+      end subroutine river_velocity  !]
 ! ----------------------------------------------------------------------
       subroutine river_tfluxes(Fx,Fy,k,itrc)  ![
 !DIR$ ATTRIBUTES FORCEINLINE :: river_tfluxes

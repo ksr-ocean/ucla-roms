@@ -50,6 +50,7 @@
       use advection
       use tri_solvers
       use hmixing
+      use river_frc, only: river_source,river_flux_3d
 
       implicit none
       integer  i,j,k
@@ -384,6 +385,10 @@
           enddo
         endif
       enddo
+
+      ! River faces are land faces: the projection leaves their flux
+      ! alone, and pressure and sea level feel the inflow.
+      if (river_source) call river_flux_3d(u(:,:,:,nnew),v(:,:,:,nnew))
 
 #  ifdef EXCHANGE
       !! Todo: we should be able to avoid this. We only need u and v at the boundaries
