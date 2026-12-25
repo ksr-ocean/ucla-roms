@@ -475,6 +475,23 @@ c    &            -0.75*rx(i,j)-0.125*(rx(i,j-1)+rx(i,j+1))
 !     ru(nx+1) and rv(:,ny+1) are valid here: the fill loops above run
 !     to nx+1/ny+1 (see the loop-range note in the declaration section).
 
+      ! The horizontal step masks its result later, but the vertical
+      ! force is formed here: water must not feel the level of the land.
+      if (nh_land_closed) then
+        do k=1,nz
+          do j=1,ny
+            do i=1,nx+1
+              ru(i,j,k)=ru(i,j,k)*umask(i,j)
+            enddo
+          enddo
+          do j=1,ny+1
+            do i=1,nx
+              rv(i,j,k)=rv(i,j,k)*vmask(i,j)
+            enddo
+          enddo
+        enddo
+      endif
+
       do j=1,ny
          do k =1,nz
             do i=1,nx

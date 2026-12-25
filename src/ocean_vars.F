@@ -10,6 +10,8 @@
       implicit none
       private
 
+#include "nh_land_faces.opt"
+
       ! module preamble:  ![
       ! 2D - taken from what was ocean2d.F
       real,public,allocatable,dimension(:,:,:) :: zeta            ! free surface elevation [m] and barotropic

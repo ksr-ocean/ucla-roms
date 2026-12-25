@@ -285,6 +285,24 @@
 
 # if defined NHMG
 
+      ! No provisional velocity on land faces or in land columns: the
+      ! projection would turn it into a current in the water nearby.
+      if (nh_land_closed) then
+        do k=1,nz
+          do j=1,ny+1
+            do i=1,nx+1
+              u(i,j,k,nnew)=u(i,j,k,nnew)*umask(i,j)
+              v(i,j,k,nnew)=v(i,j,k,nnew)*vmask(i,j)
+            enddo
+          enddo
+          do j=1,ny
+            do i=1,nx
+              w(i,j,k,nnew)=w(i,j,k,nnew)*rmask(i,j)
+            enddo
+          enddo
+        enddo
+      endif
+
       ! Translate to fluxes
       do k=1,nz
         do j=1,ny

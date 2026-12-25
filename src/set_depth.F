@@ -119,6 +119,31 @@
          enddo
       enddo
 
+#ifdef NHMG
+      ! Next to land take the slope from the water side: the depth of a
+      ! land cell means nothing.
+      if (nh_land_closed) then
+        do j = 0,ny+1
+          do i = 0,nx+1
+            if (umask(i,j)+umask(i+1,j) < 1.5) then
+              do k = 1,nz
+                dzdxi(i,j,k)=
+     &              umask(i+1,j)*(z_r(i+1,j,k)-z_r(i,j,k))/dm_u(i+1,j)
+     &             +umask(i  ,j)*(z_r(i,j,k)-z_r(i-1,j,k))/dm_u(i  ,j)
+              enddo
+            endif
+            if (vmask(i,j)+vmask(i,j+1) < 1.5) then
+              do k = 1,nz
+                dzdeta(i,j,k)=
+     &              vmask(i,j+1)*(z_r(i,j+1,k)-z_r(i,j,k))/dn_v(i,j+1)
+     &             +vmask(i,j  )*(z_r(i,j,k)-z_r(i,j-1,k))/dn_v(i,j  )
+              enddo
+            endif
+          enddo
+        enddo
+      endif
+#endif
+
       ! Physical boundaries: the boundary-ring (i=1/nx, j=1/ny) slopes
       ! are valid as computed -- the centered difference only reaches the
       ! ghost ring, whose z_r comes from real data (no-gradient zeta/h
