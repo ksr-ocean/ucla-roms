@@ -179,7 +179,11 @@
             allocate(obj(i)%sina(np))
 
             allocate(angp(np))
+#ifdef CURVGRID
             call interpolate(angler,angp,obj(i)%coef,obj(i)%ip,obj(i)%jp)
+#else
+            angp=0.
+#endif
             obj(i)%cosa = cos(angp-obj(i)%ang)
             obj(i)%sina = sin(angp-obj(i)%ang)
 
@@ -500,6 +504,7 @@
       real, dimension(:,:),pointer :: vi
       real, dimension(:,:),pointer :: ui
       real, dimension(:,:),pointer :: coef, cfu, cfv
+      real, dimension(:,:),allocatable :: wi
       integer,dimension(:),pointer :: ip,jp,ipu,ipv,jpu,jpv
       real,dimension(:),allocatable :: dummy
       integer,dimension(3) :: start2D
@@ -567,13 +572,13 @@
             endif
             if (obj(i)%temp) then
               oname = trim(obj(i)%set)//'_temp'//trim(obj(i)%bnd)
-              call interpolate(t(:,:,:,nstp,itemp),obj(i)%vari,coef,ip,jp)
+              call interpolate(t(:,:,:,nnew,itemp),obj(i)%vari,coef,ip,jp)
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
             endif
 #ifdef SALINITY
             if (obj(i)%salt) then
               oname = trim(obj(i)%set)//'_salt'//trim(obj(i)%bnd)
-              call interpolate(t(:,:,:,nstp,isalt),obj(i)%vari,coef,ip,jp)
+              call interpolate(t(:,:,:,nnew,isalt),obj(i)%vari,coef,ip,jp)
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
             endif
 #endif
@@ -593,8 +598,8 @@
               call ncwrite(ncid,oname,obj(i)%vari(:,1),start1D)
             endif
             if (obj(i)%u) then
-              call interpolate(u(:,:,:,nstp),ui,cfu,ipu,jpu)
-              call interpolate(v(:,:,:,nstp),vi,cfv,ipv,jpv)
+              call interpolate(u(:,:,:,nnew),ui,cfu,ipu,jpu)
+              call interpolate(v(:,:,:,nnew),vi,cfv,ipv,jpv)
               obj(i)%vari = ui
               do k=1,nz
                 obj(i)%vari(:,k) = obj(i)%cosa*ui(:,k) - obj(i)%sina*vi(:,k)
@@ -603,8 +608,8 @@
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
             endif
             if (obj(i)%v) then
-              call interpolate(u(:,:,:,nstp),ui,cfu,ipu,jpu)
-              call interpolate(v(:,:,:,nstp),vi,cfv,ipv,jpv)
+              call interpolate(u(:,:,:,nnew),ui,cfu,ipu,jpu)
+              call interpolate(v(:,:,:,nnew),vi,cfv,ipv,jpv)
               do k=1,nz
                 obj(i)%vari(:,k) = obj(i)%sina*ui(:,k) + obj(i)%cosa*vi(:,k)
               enddo
@@ -612,10 +617,21 @@
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
             endif
             if (obj(i)%w) then
-              call wvlcty (Wvl)
               oname = trim(obj(i)%set)//'_w'//trim(obj(i)%bnd)
+#ifdef NHMG
+              ! the model's w: velocity through the model levels at the
+              ! interfaces, as a non-hydrostatic child needs it
+              allocate( wi(size(ip),0:nz) )
+              do k=0,nz
+                call interpolate(w(:,:,k,nnew),wi(:,k),coef,ip,jp)
+              enddo
+              call ncwrite(ncid,oname,wi,start2D)
+              deallocate( wi )
+#else
+              call wvlcty (Wvl)
               call interpolate(Wvl(:,:,1:nz),obj(i)%vari,coef,ip,jp)
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
+#endif
             endif
             if (obj(i)%up) then
               call interpolate(up,ui(:,1),cfu,ipu,jpu)
@@ -634,7 +650,7 @@
             if (obj(i)%bgc) then
               do indt=isalt+nt_passive+1,NT
               oname = trim(obj(i)%set)//'_'//trim(t_vname(indt))//trim(obj(i)%bnd)
-              call interpolate(t(:,:,:,nstp,indt),obj(i)%vari,coef,ip,jp)
+              call interpolate(t(:,:,:,nnew,indt),obj(i)%vari,coef,ip,jp)
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
               enddo
             endif
@@ -688,6 +704,7 @@
 
       character(len=20) :: np_label
       character(len=20) :: time_label
+      character(len=20),parameter :: dnzw='s_w'
       do i = 1,nobj
          if (obj(i)%np>0) then
             write(label,'(I0.3)') i
@@ -718,7 +735,12 @@
 #endif
           if (obj(i)%u)    call create_var(ncid,obj(i),'u',dname3,dsize3,indxU)
           if (obj(i)%v)    call create_var(ncid,obj(i),'v',dname3,dsize3,indxV)
+#ifdef NHMG
+          if (obj(i)%w)    call create_var(ncid,obj(i),'w',
+     &       (/dname3(1),dnzw,dname3(3)/),(/dsize3(1),nz+1,0/),indxW)
+#else
           if (obj(i)%w)    call create_var(ncid,obj(i),'w',dname3,dsize3,indxW)
+#endif
           if (obj(i)%up)   call create_var(ncid,obj(i),'up',dname,dsize)
           if (obj(i)%vp)   call create_var(ncid,obj(i),'vp',dname,dsize)
           if (obj(i)%bgc) then

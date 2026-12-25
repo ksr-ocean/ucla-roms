@@ -110,7 +110,7 @@
         allocate(u_west(0:ny+1,nz),nc_u_w%vdata(j0:j1,nz,2) )
         allocate(v_west(0:ny+1,nz),nc_v_w%vdata( 1:j1,nz,2) )
 # ifdef NHMG
-        allocate( w_west(0:ny+1,nz), nc_w_w%vdata(j0:j1,nz,2) )
+        allocate( w_west(0:ny+1,nz), nc_w_w%vdata(j0:j1,nz+1,2) )
 # endif
         allocate( t_west(0:ny+1,nz,nt) )
         do itrc=1,nt
@@ -131,7 +131,7 @@
         allocate( nc_u_e%vdata(j0:j1,nz,2) )
         allocate( nc_v_e%vdata( 1:j1,nz,2) )
 #    ifdef NHMG
-        allocate( w_east(0:ny+1,nz), nc_w_e%vdata(j0:j1,nz,2) )
+        allocate( w_east(0:ny+1,nz), nc_w_e%vdata(j0:j1,nz+1,2) )
 #    endif
         allocate( t_east(0:ny+1,nz,nt) )
         do itrc=1,nt
@@ -152,7 +152,7 @@
         allocate( nc_u_s%vdata( 1:i1,nz,2) )
         allocate( nc_v_s%vdata(i0:i1,nz,2) )
 #    ifdef NHMG
-        allocate( w_south(0:nx+1,nz), nc_w_s%vdata(i0:i1,nz,2) )
+        allocate( w_south(0:nx+1,nz), nc_w_s%vdata(i0:i1,nz+1,2) )
 #    endif
         allocate( t_south(0:nx+1,nz,nt) )
         do itrc=1,nt
@@ -173,7 +173,7 @@
         allocate( nc_u_n%vdata( 1:i1,nz,2) )
         allocate( nc_v_n%vdata(i0:i1,nz,2) )
 #    ifdef NHMG
-        allocate( w_north(0:nx+1,nz), nc_w_n%vdata(i0:i1,nz,2) )
+        allocate( w_north(0:nx+1,nz), nc_w_n%vdata(i0:i1,nz+1,2) )
 #    endif
         allocate( t_north(0:nx+1,nz,nt) )
         do itrc=1,nt
@@ -186,6 +186,53 @@
 
       end subroutine init_arrays_boundary !]
 !----------------------------------------------------------------------
+#ifdef NHMG
+      subroutine set_bry_w(nc,wb)  ![
+      ! Vertical velocity at an open edge: the velocity through the model
+      ! levels, at the interfaces (s_w, nz+1 values), as extract_data of a
+      ! non-hydrostatic run writes it. Zero if the files do not have it.
+      use netcdf
+      use nc_read_write, only: handle_ierr, roms_abort
+      implicit none
+
+      ! import/export
+      type (ncforce),      intent(inout) :: nc
+      real,dimension(:,:), intent(out)   :: wb
+
+      ! local
+      integer :: ifile,ierr,ncid,varid,nk
+      integer,dimension(3) :: dimids
+      real,dimension(size(wb,1),nz+1) :: wi
+
+      if (nc%ifile==0) then               ! first call, or not in the files
+        nk=0
+        do ifile=1,max_frc
+          ierr=nf90_open(frcfile(ifile),nf90_nowrite,ncid)
+          if (ierr/=nf90_noerr) call handle_ierr(ierr,'set_bry_w: ',frcfile(ifile))
+          ierr=nf90_inq_varid(ncid,nc%vname,varid)
+          if (ierr==nf90_noerr) then
+            ierr=nf90_inquire_variable(ncid,varid,dimids=dimids)
+            ierr=nf90_inquire_dimension(ncid,dimids(2),len=nk)
+          endif
+          ierr=nf90_close(ncid)
+          if (nk>0) exit
+        enddo
+        if (nk==0) then
+          wb=0.
+          nc%ifile=-1
+        elseif (nk/=nz+1) then
+          call roms_abort('set_bry_w: '//trim(nc%vname)//
+     &                    ' must be at the interfaces (s_w)')
+        endif
+      endif
+
+      if (nc%ifile<0) return              ! wb stays zero
+      call set_frc_data(nc,var2d=wi,obry=1)
+      wb=wi(:,2:nz+1)
+
+      end subroutine set_bry_w  !]
+!----------------------------------------------------------------------
+#endif
       subroutine set_bry_all  ![
       use param
       use scalars
@@ -203,8 +250,7 @@
         call set_frc_data( nc_u_w, var2d=u_west(j0:j1,:), obry=1 )
         call set_frc_data( nc_v_w, var2d=v_west( 1:j1,:), obry=1 )
 #     ifdef NHMG
-!       call set_frc_data( nc_w_w, var2d=w_west(j0:j1,:), obry=1 )
-        w_west = 0
+        call set_bry_w( nc_w_w, w_west(j0:j1,:) )
 #     endif
         do itrc=1,nt
           if (t_bry_dat(itrc)) then
@@ -222,8 +268,7 @@
         call set_frc_data( nc_u_e, var2d=u_east(j0:j1,:), obry=1 )
         call set_frc_data( nc_v_e, var2d=v_east( 1:j1,:), obry=1 )
 #     ifdef NHMG
-!       call set_frc_data( nc_w_e, var2d=w_east(j0:j1,:), obry=1 )
-        w_east = 0
+        call set_bry_w( nc_w_e, w_east(j0:j1,:) )
 #     endif
         do itrc=1,nt
           if (t_bry_dat(itrc)) then
@@ -241,8 +286,7 @@
         call set_frc_data( nc_u_s, var2d=u_south( 1:i1,:), obry=1 )
         call set_frc_data( nc_v_s, var2d=v_south(i0:i1,:), obry=1 )
 #     ifdef NHMG
-!       call set_frc_data( nc_w_s, var2d=w_south(i0:i1,:), obry=1 )
-        w_south = 0
+        call set_bry_w( nc_w_s, w_south(i0:i1,:) )
 #     endif
         do itrc=1,nt
           if (t_bry_dat(itrc)) then
@@ -260,8 +304,7 @@
         call set_frc_data( nc_u_n, var2d=u_north( 1:i1,:), obry=1 )
         call set_frc_data( nc_v_n, var2d=v_north(i0:i1,:), obry=1 )
 #     ifdef NHMG
-!       call set_frc_data( nc_w_n, var2d=w_north(i0:i1,:), obry=1 )
-        w_north = 0
+        call set_bry_w( nc_w_n, w_north(i0:i1,:) )
 #     endif
         do itrc=1,nt
           if (t_bry_dat(itrc)) then
