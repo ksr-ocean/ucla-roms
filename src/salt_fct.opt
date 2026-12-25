@@ -5,6 +5,9 @@
       logical,parameter,public :: do_salt_fct = .false.
       ! .true.: only around the river mouths, .false.: everywhere
       logical,parameter :: salt_fct_box = .true.
+      ! (Mouths are those of river_frc: pipes are not limited. With an
+      ! analytical river that changes in time the radius follows the flow
+      ! at the start, so it can differ after a restart.)
       ! Radius around a mouth in grid cells, from the largest flow Q
       ! [m3/s] of the river in the forcing files:
       ! min( rmax, max( rmin, qscale*sqrt(Q) ) )

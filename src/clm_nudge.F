@@ -69,10 +69,10 @@
      &                              .or. dimlen('s_rho')/=nz) then
         print *, 'clm_nudge: ',trim(fname),
      &           ' does not have the size of this subdomain'
-        error stop 'clm_nudge: dimensions'
+        call roms_abort('clm_nudge: dimensions')
       endif
       nrec=dimlen('time')
-      if (nrec<2) error stop 'clm_nudge: need 2 records or more'
+      if (nrec<2) call roms_abort('clm_nudge: need 2 records or more')
 
       allocate( clm_time(nrec) )
       allocate( nudg_rate(GLOBAL_2D_ARRAY,nz) )
@@ -82,11 +82,11 @@
 
       call ncread(ncid,'clm_time',clm_time)
       if (.not.all(clm_time(2:nrec)>clm_time(1:nrec-1)))
-     &  error stop 'clm_nudge: clm_time must increase'
+     &  call roms_abort('clm_nudge: clm_time must increase')
 
       call ncread(ncid,'nudg_rate',nudg_rate(i0:i1,j0:j1,:))
       if (.not.all(nudg_rate>=0. .and. nudg_rate<1.))
-     &  error stop 'clm_nudge: nudg_rate must be in the range 0 to 1'
+     &  call roms_abort('clm_nudge: nudg_rate must be in the range 0 to 1')
 
       lrate(1)= maxval(nudg_rate(i0:i1,j0:j1,:))
       lrate(2)=-minval(nudg_rate(i0:i1,j0:j1,:))
@@ -121,7 +121,7 @@
       if (tneed<clm_time(1).or.tneed>clm_time(nrec)) then
         if (mynode==0) print *, 'clm_nudge: time ',tneed,
      &    ' is outside clm_time ',clm_time(1),clm_time(nrec)
-        error stop 'clm_nudge: no data for this time'
+        call roms_abort('clm_nudge: no data for this time')
       endif
 
       r=max(irec,1)

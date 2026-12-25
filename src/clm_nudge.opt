@@ -7,6 +7,8 @@
       logical,parameter :: nudge_salt = .true.
       ! one file per subdomain, the number is inserted before .nc
       character(len=*),parameter :: clm_file = 'roms_clm.nc'
+      ! The tracer diagnostics have no term for this relaxation: where
+      ! nudg_rate>0 their sum differs from the rate of change by it.
 
       ! end user inputs
       ! ****************************************************************
