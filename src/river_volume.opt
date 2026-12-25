@@ -1,0 +1,12 @@
+
+      ! ****************************************************************
+      ! user inputs
+      ! Water that a river brings in, see river_frc.F
+      !   .true.  the volume entering through a river face is the volume
+      !           of the river file, in the fast steps and in the
+      !           predictor, as for the river's heat and salt
+      !   .false. as before: the volume follows from the velocity of the
+      !           previous (fast) steps, the heat and salt from the file
+      logical,public,parameter :: river_exact_vol = .true.
+      ! end user inputs
+      ! ****************************************************************

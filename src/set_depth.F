@@ -216,6 +216,7 @@
       subroutine set_HUV ![
 
       use param
+      use river_frc
       use wec_frc
       use grid
       use ocean_vars
@@ -258,6 +259,7 @@
           enddo
         enddo
       enddo
+      if (river_source) call river_transport_3d
 # ifdef EXCHANGE
       call exchange_xxx(FlxU,FlxV)
 # endif

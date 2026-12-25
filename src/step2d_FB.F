@@ -124,6 +124,7 @@
      &                                                               )
         enddo
       enddo
+      if (river_source) call river_transport_2d(DUon,DVom)
 
 
 ! Advance free-surface:  Compute "zeta_new" at new time step and
