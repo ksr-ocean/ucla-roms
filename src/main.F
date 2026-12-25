@@ -273,6 +273,7 @@ CR      write(*,*)  ' -2' MYID
       use bgc_io
       use tides
       use mixing
+      use gls_mixing, only: gls_on,gls_step
 
       implicit none
 
@@ -331,7 +332,7 @@ CR      write(*,*)  ' -2' MYID
       call omega
 
 # if defined LMD_MIXING
-      call lmd_vmix(nstp)
+      if (.not.gls_on) call lmd_vmix(nstp)
 # endif
 
       ! nrhs points to u/v at time level n
@@ -356,7 +357,7 @@ CR      write(*,*)  ' -2' MYID
       tdays = (time-0.0*dt)*sec2day
       call set_forces   ! get for time n+1/2
 # if defined LMD_MIXING
-      call lmd_vmix(nrhs)
+      if (.not.gls_on) call lmd_vmix(nrhs)
 # endif
 
       tdays = (time+0.5*dt)*sec2day
@@ -385,6 +386,10 @@ CR      write(*,*)  ' -2' MYID
       call step3d_uv2
 
       call omega
+      if (gls_on) then
+        call gls_step    ! Akv,Akt for step3d_t and the next step
+        if (diag_sync .and. may_day_flag /= 0) return
+      endif
       call step3d_t
 # if defined TS_DIF2 || defined TS_DIF4
       call t3dmix
