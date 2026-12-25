@@ -1,0 +1,11 @@
+
+      !-----------------------------------------------------------
+      ! More user inputs for the surface-field output (surf_fields.F).
+      ! Apart from surf_fields.opt, so that case folders which hold
+      ! their own copy of that file still compile.
+      !
+      ! ubar, vbar, surface fluxes, hbls and hbbl; .false. leaves only
+      ! zeta and the top level of u, v, temp and salt
+      logical,parameter :: srf_fluxes = .true.
+      !
+      !-----------------------------------------------------------

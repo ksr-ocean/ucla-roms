@@ -108,6 +108,7 @@
       use particles
       use cstar_output
       use random_output
+      use surf_fields
       use cdr_frc
       use energy_budget
       use tri_solvers
@@ -227,6 +228,7 @@ CR      write(*,*)  ' -2' MYID
 #endif
       if (do_energy_budget) call init_energy_budget
       if (do_random) call init_random
+      if (do_surf_fields) call init_surf_fields
       if (do_cstar)  call init_cstar
 
       if (may_day_flag /=0 ) goto 99     !-->  EXIT
@@ -265,6 +267,7 @@ CR      write(*,*)  ' -2' MYID
       use particles
       use surf_flux
       use random_output
+      use surf_fields
       use cstar_output
       use zslice_output
       use basic_output
@@ -423,6 +426,7 @@ CR      write(*,*)  ' -2' MYID
 
       if (do_energy_budget) call wrt_energy_budget
       if (do_random) call wrt_random
+      if (do_surf_fields) call wrt_surf_fields
 #if defined MARBL && defined MARBL_DIAGS
       if (do_cstar)  call wrt_cstar
 #endif
