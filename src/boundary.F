@@ -111,6 +111,7 @@
         allocate(v_west(0:ny+1,nz),nc_v_w%vdata( 1:j1,nz,2) )
 # ifdef NHMG
         allocate( w_west(0:ny+1,nz), nc_w_w%vdata(j0:j1,nz+1,2) )
+        w_west=0.                 ! stays so with ANA_BRY
 # endif
         allocate( t_west(0:ny+1,nz,nt) )
         do itrc=1,nt
@@ -132,6 +133,7 @@
         allocate( nc_v_e%vdata( 1:j1,nz,2) )
 #    ifdef NHMG
         allocate( w_east(0:ny+1,nz), nc_w_e%vdata(j0:j1,nz+1,2) )
+        w_east=0.                 ! stays so with ANA_BRY
 #    endif
         allocate( t_east(0:ny+1,nz,nt) )
         do itrc=1,nt
@@ -153,6 +155,7 @@
         allocate( nc_v_s%vdata(i0:i1,nz,2) )
 #    ifdef NHMG
         allocate( w_south(0:nx+1,nz), nc_w_s%vdata(i0:i1,nz+1,2) )
+        w_south=0.                ! stays so with ANA_BRY
 #    endif
         allocate( t_south(0:nx+1,nz,nt) )
         do itrc=1,nt
@@ -174,6 +177,7 @@
         allocate( nc_v_n%vdata(i0:i1,nz,2) )
 #    ifdef NHMG
         allocate( w_north(0:nx+1,nz), nc_w_n%vdata(i0:i1,nz+1,2) )
+        w_north=0.                ! stays so with ANA_BRY
 #    endif
         allocate( t_north(0:nx+1,nz,nt) )
         do itrc=1,nt
