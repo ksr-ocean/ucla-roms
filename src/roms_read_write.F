@@ -276,7 +276,7 @@
       if (vtimes(it1)>modtime+eps.or.vtimes(it2)<modtime-eps) then
         print * ,'set_frc_data :: ', nc%vname,frcfile(nc%ifile)
         print * ,'set_frc_data :: ', vtimes(it1), vtimes(it2), modtime
-        error stop 'ERROR: set_frc_data :: time interpolation error'
+        call roms_abort('set_frc_data: time interpolation')
       endif
 
       end subroutine set_frc_data_1d  !]
@@ -338,7 +338,7 @@
       if (vtimes(it1)>modtime+eps.or.vtimes(it2)<modtime-eps) then
         print * ,'set_frc_data :: ', nc%vname,frcfile(nc%ifile)
         print * ,'set_frc_data :: ', vtimes(it1), vtimes(it2), modtime
-        error stop 'ERROR: set_frc_data :: time interpolation error'
+        call roms_abort('set_frc_data: time interpolation')
       endif
 
       end subroutine set_frc_data_2d  !]
@@ -396,7 +396,7 @@
       if (vtimes(it1)>modtime+eps.or.vtimes(it2)<modtime-eps) then
         print * ,'set_frc_data :: ', nc%vname,frcfile(nc%ifile)
         print * ,'set_frc_data :: ', vtimes(it1), vtimes(it2), modtime
-        error stop 'ERROR: set_frc_data :: time interpolation error'
+        call roms_abort('set_frc_data: time interpolation')
       endif
 
       end subroutine set_frc_data_surf  !]
@@ -510,13 +510,13 @@
       if (.not. found_var_ever) then
         write(*,'(/1x,4A,I3/)') 'ERROR: find_new_record:: ',
      &              'Could not find var: ', vname, ' mynode=', mynode
-        error stop 'find_new_record: var not found in forcing files'
+        call roms_abort
       endif
       if (.not. found_rec) then
         write(*,'(/1x,3A,I3/)')
      &  'ERROR: find_new_record: Ran out of time records for ',
      &                               vname, ' mynode=', mynode
-        error stop
+        call roms_abort
       endif
 
       if (first) then  ! Handle initital timestep. Need vtime < model_time. As per (A) above.
@@ -535,7 +535,7 @@
         write(*,'(/1x,4A,I3/)') 'ERROR: find_new_record:: ',
      &  'First available forcing record is past current time for var: ',
      &     vname, ' mynode=', mynode
-        error stop 'First available forcing record is past current time'
+        call roms_abort
       endif
 
       end subroutine find_new_record  !]
@@ -776,7 +776,7 @@
                                                            ! error for read(input,'(A)',err=95)
   95  write(*,'(/1x,4A/)') '### ERROR: roms_read_write :: Cannot ',
      &                    'read entry ''', keyword(1:kwlen), '''.'
-      error stop
+      call roms_abort
  100  continue
 
 
@@ -822,7 +822,7 @@
       if (ierr/=nf90_noerr)
      %   call handle_ierr(ierr,'create_file: '/ / trim(fname) )
 
-      ierr = nf90_close(ncid)
+      call ncclose(ncid,trim(fname))
       if (mynode == 0) then
         write(*,'(7x,2A)')
      &    'created new netcdf file ', trim(fname)
@@ -1082,7 +1082,7 @@
         fname(istart:istart+2) = '   '
       else
         print *,'error insert_node. No .nc found in file name'
-        stop
+        call roms_abort
       endif
 
       if (nnodes==1) then  ! single subdomain
@@ -1137,7 +1137,7 @@
         write(*,'(/3x,3A/5x,3A/)') 'ERROR:: check_units: ',
      &   trim(file_var_units),' for var: ',
      &   trim(var_name),',  Units must be: ', trim(var_units)
-        error stop
+        call roms_abort
       end if
       ierr = nf90_close(ncid)
 

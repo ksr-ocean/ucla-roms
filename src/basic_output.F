@@ -264,6 +264,8 @@
         rec_his = rec_his + 1
 
         ierr=nf90_open(fname_his,nf90_write,ncid)
+        if (ierr/=nf90_noerr)
+     &    call handle_ierr(ierr,'ocean_vars, opening: ',fname_his)
         ierr=nf90_set_fill(ncid, nf90_nofill, prev_fill_mode)
 
         call ncwrite(ncid,'ocean_time',(/time/),(/rec_his/))
@@ -321,7 +323,7 @@
         if (wrt_Hbbl) call ncwrite(ncid,vname(1,indxHbbl),hbbl(i0:i1,j0:j1),start)
 # endif
 #endif
-        ierr=nf90_close(ncid)
+        call ncclose(ncid,fname_his)
         if (mynode == 0 .and. (.not.code_check)) then                 ! supress output for code_check
           write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')
      &     'ocean_vars :: wrote history, tdays =', tdays,
@@ -379,6 +381,8 @@
         rec_avg = rec_avg + 1
 
         ierr=nf90_open(fname_avg,nf90_write,ncid)
+        if (ierr/=nf90_noerr)
+     &    call handle_ierr(ierr,'ocean_vars, opening: ',fname_avg)
         ierr=nf90_set_fill(ncid, nf90_nofill, prev_fill_mode)
 
         call ncwrite(ncid,'ocean_time',(/t_avg_ovars/),(/rec_avg/))
@@ -416,7 +420,7 @@
         navg_ovars=0
         output_time_avg=0
 
-        ierr=nf90_close(ncid)
+        call ncclose(ncid,fname_avg)
         if (mynode == 0) then
             write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')  ! confirm work completed
      &        'ocean_vars :: wrote averages, tdays =', tdays,
@@ -521,6 +525,8 @@
         rec_rst = rec_rst + 1
 
         ierr=nf90_open(fname_rst,nf90_write,ncid)
+        if (ierr/=nf90_noerr)
+     &    call handle_ierr(ierr,'ocean_vars, opening: ',fname_rst)
         ierr=nf90_set_fill(ncid, nf90_nofill, prev_fill_mode)
 
         call ncwrite(ncid,'ocean_time',(/time/),(/rec_rst/))
@@ -576,7 +582,7 @@
         call marbldrv_write_ss_vars_to_rst(ncid,rec_rst)
 #endif         
 
-        ierr=nf90_close(ncid)
+        call ncclose(ncid,fname_rst)
         if (mynode == 0) then
           write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')
      &     'ocean_vars :: wrote restart, tdays =', tdays,
@@ -612,7 +618,7 @@
         ierr=nf90_put_att(ncid,nf90_global,'type','ROMS history file')
       endif
 
-      ierr=nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_file_ocean_vars !]
 !----------------------------------------------------------------------
@@ -633,7 +639,7 @@
 
       call def_vars_rst_ocean_vars
 
-      ierr=nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_file_rst_ocean_vars !]
 ! ----------------------------------------------------------------------

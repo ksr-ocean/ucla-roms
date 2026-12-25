@@ -238,7 +238,7 @@
       enddo 
 
       if (found_rec==0) then
-        error stop 'tides :: tide input data not found'
+        call roms_abort('tides :: tide input data not found')
       endif
 
       start = 1                                                      ! netcdf start indices

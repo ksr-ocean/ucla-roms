@@ -21,7 +21,9 @@
       public :: ncread
       public :: ncwrite
       public :: nccreate
+      public :: ncclose
       public :: handle_ierr
+      public :: roms_abort
 
       contains
 
@@ -300,9 +302,49 @@
       write(*,'(/3x,A/5x,I4,A/12x,A/)') 'ERROR:: ',mynode,' ',
      &       trim(f_msg), nf90_strerror(ierr)
 
-      error stop ! Stop simulation assumed fatal error
+      call roms_abort ! Stop simulation assumed fatal error
 
       end subroutine handle_ierr  !]
+! ---------------------------------------------------------------------
+      subroutine ncclose(ncid,fname)  ![
+      ! Close a file that was written to; no action if it is not open.
+      ! netCDF compresses and writes much of the data only now, so this
+      ! is where a full disk shows.
+      implicit none
+
+      ! import/export
+      integer,         intent(inout) :: ncid
+      character(len=*),intent(in)    :: fname
+      ! local
+      integer :: ierr
+
+      if (ncid<0) return
+      ierr = nf90_close(ncid)
+      if (ierr/=nf90_noerr) call handle_ierr(ierr,'closing: ',fname)
+      ncid = -1
+
+      end subroutine ncclose  !]
+! ---------------------------------------------------------------------
+      subroutine roms_abort(msg)  ![
+      ! End the run on all ranks, with exit code 1.
+      ! "error stop" and "stop" end the calling rank only: the others
+      ! wait for its messages until the launcher ends them, and srun
+      ! does not do that by default.
+      use mpi
+      implicit none
+
+      ! input
+      character(len=*),optional,intent(in) :: msg
+      ! local
+      integer :: ierr
+
+      if (present(msg)) write(*,'(/1x,A,I7,2A/)')
+     &                     '### ERROR: rank', mynode, ': ', msg
+      call flush(6)
+      call MPI_Abort(ocean_grid_comm,1,ierr)
+      error stop
+
+      end subroutine roms_abort  !]
 ! ---------------------------------------------------------------------
 
       end module nc_read_write

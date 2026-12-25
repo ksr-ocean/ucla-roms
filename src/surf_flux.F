@@ -257,7 +257,7 @@
             call ncwrite(ncid,'swflx',swflx(i0:i1,j0:j1),start)
           endif
         endif
-        ierr=nf90_close(ncid)
+        call ncclose(ncid,fname)
 
         if (mynode == 0) then
             write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')  ! confirm work completed
@@ -295,7 +295,7 @@
         ierr=nf90_put_att(ncid,nf90_global,'type','surface flux history')
       endif
 
-      ierr = nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_sflx_file !]
 !-----------------------------------------------------------------------

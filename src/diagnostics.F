@@ -1030,7 +1030,7 @@
 
         navg_diag = 0
 
-        ierr=nf90_close(ncid)
+        call ncclose(ncid,fname)
 
         if (mynode == 0) then
           write(*,'(7x,A,1x,F11.4,2x,A,I7,1x,A,I4,A,I4,1x,A,I3)')      ! confirm work completed
@@ -1373,7 +1373,7 @@
 
       call create_diagvars(ncid)
 
-      ierr = nf90_close(ncid)
+      call ncclose(ncid,fname)
 
       end subroutine create_diagnostics_file !]
 ! ----------------------------------------------------------------------

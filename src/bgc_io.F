@@ -252,7 +252,7 @@
 
       endif
 
-      ierr=nf90_close(ncid)
+      call ncclose(ncid,'bgc output')
 
       end subroutine wrt_bgc_tracers  !]
 ! ----------------------------------------------------------------------
@@ -357,7 +357,7 @@
 
       endif
 
-      ierr=nf90_close(ncid)
+      call ncclose(ncid,'bgc output')
 #endif /* (BEC2_DIAG) || defined (MARBL_DIAGS) */
 
       end subroutine wrt_bgc_diags  !]
