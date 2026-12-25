@@ -27,6 +27,9 @@
       use param
 # ifdef NHMG
       use nhmg
+#ifdef NH_IMPLICIT_FS
+      use implicit_fs
+#endif
       use zstar_geom
       use mg_grids, mggrid => grid
       use mg_tictoc, only : tic, toc
@@ -66,10 +69,6 @@
       real,dimension(nx) :: drag
 
 
-      if (diag_w) then
-!       Wdiag(1:nx,1:ny,:,iwprsgr) =rw(1:nx,1:ny,:)
-      endif
-
 ! set the implicit advection and mixing  to zero on the boundaries
       om(:,0)  = 0
       om(:,nz) = 0
@@ -78,13 +77,44 @@
 
 # ifdef NHMG
 
+      if (diag_uv) then                 ! W diagnostics: dz_w*w at n;
+        do k=1,nz                       ! the corrector residual (term
+          do j=1,ny                     ! iwdis) is completed after the
+            do i=1,nx                   ! implicit solve below
+              Wdiag(i,j,k,iwdis) = -w(i,j,k,nnew)/dt
+              Wdiag(i,j,k,iwcpl) = 0.   ! accumulated: nh_wcor here, rebuild in uv2
+            enddo
+          enddo
+        enddo
+      endif
+
       do k=1,nz
         call w_hadv_up3(rw,k)    ! upwinded in the corrector
       enddo
 
       ! metric terms of the W equation + bottom-row completion of u,v
       ! (C2 forces recomputed with We+Wi, completed through T)
+      if (diag_uv) then                 ! capture w_metric across the call
+        rw4(1:nx,1:ny,1:nz) = -rw(1:nx,1:ny,1:nz)
+        ru_met = -ru(1:nx,1:ny,1)*dxdyi_u
+        rv_met = -rv(1:nx,1:ny,1)*dxdyi_v
+      endif
       call w_metric(ru,rv,rw)
+      if (diag_uv) then
+        rw4(1:nx,1:ny,1:nz) = rw4(1:nx,1:ny,1:nz) + rw(1:nx,1:ny,1:nz)
+        ru_met = ru_met + ru(1:nx,1:ny,1)*dxdyi_u
+        rv_met = rv_met + rv(1:nx,1:ny,1)*dxdyi_v
+        do k=1,nz                       ! + the centered (C4) advection
+          call w_hadv_c4(rw4,k)         !   of w: term iwadv = C4 + metric
+        enddo
+        do j=1,ny
+          call w_vadv_c4(rw4,j)
+        enddo
+        do k=1,nz
+          Wdiag(1:nx,1:ny,k,iwadv) = rw4(1:nx,1:ny,k)*dxdyi
+          Wdiag(1:nx,1:ny,k,iwcor) = 0.  ! until uvw_cor is wired in
+        enddo
+      endif
 
       do j=1,ny
 
@@ -125,6 +155,18 @@
         !------- end computing of w(:,:,:,nnew) -----
 
       enddo  ! j-loop
+
+      if (diag_uv) then                 ! corrector residual: everything
+        do k=1,nz                       ! non-conservative (UP3-C4,
+          do j=1,ny                     ! implicit mixing + advection)
+            do i=1,nx
+              Wdiag(i,j,k,iwdis) = Wdiag(i,j,k,iwdis) + w(i,j,k,nnew)/dt
+     &                           - Wdiag(i,j,k,iwpgr) - Wdiag(i,j,k,iwcor)
+     &                           - Wdiag(i,j,k,iwadv)
+            enddo
+          enddo
+        enddo
+      endif
 # endif /* NHMG */
 
 
@@ -143,6 +185,12 @@
       if (diag_uv) then
         call set_diags_u_4th_adv
         call set_diags_v_4th_adv
+# ifdef NHMG
+        ! bottom-row metric completion of u,v (w_metric) belongs to the
+        ! conservative advective set
+        Udiag(1:nx,1:ny,1,iadv) = Udiag(1:nx,1:ny,1,iadv) + ru_met
+        Vdiag(1:nx,1:ny,1,iadv) = Vdiag(1:nx,1:ny,1,iadv) + rv_met
+# endif
       endif
 
       do j=1,ny
@@ -284,17 +332,22 @@
       enddo
 
 # if defined NHMG
+      ! the projection needs the land-masked provisional field: no flux
+      ! through land faces in the pre-match, the divergence or the
+      ! transports (without NHMG the mask is applied in step3d_uv2)
+      do k=1,nz
+        do j=1,ny+1
+          do i=1,nx+1
+            u(i,j,k,nnew)=u(i,j,k,nnew)*umask(i,j)
+            v(i,j,k,nnew)=v(i,j,k,nnew)*vmask(i,j)
+          enddo
+        enddo
+      enddo
 
-      ! No provisional velocity on land faces or in land columns: the
-      ! projection would turn it into a current in the water nearby.
+      ! Nor in land columns: the projection would turn it into a
+      ! current in the water nearby.
       if (nh_land_closed) then
         do k=1,nz
-          do j=1,ny+1
-            do i=1,nx+1
-              u(i,j,k,nnew)=u(i,j,k,nnew)*umask(i,j)
-              v(i,j,k,nnew)=v(i,j,k,nnew)*vmask(i,j)
-            enddo
-          enddo
           do j=1,ny
             do i=1,nx
               w(i,j,k,nnew)=w(i,j,k,nnew)*rmask(i,j)
@@ -372,6 +425,22 @@
             enddo
           enddo
         enddo
+        if (diag_uv) then         ! barotropic pre-match of the column
+          do k=1,nz               ! divergence: part of the 2D/3D
+            do j=1,ny             ! coupling term (flux -> dz*w units)
+              do i=1,nx
+                if (k<nz) then
+                  cff = 0.5*(Hz(i,j,k+1)+Hz(i,j,k))
+                else
+                  cff = 0.5*Hz(i,j,k)
+                endif
+                Wdiag(i,j,k,iwcpl) = Wdiag(i,j,k,iwcpl) - nh_wcor(i,j)
+     &                 * (z_w(i,j,k)-z_w(i,j,0))/(z_w(i,j,nz)-z_w(i,j,0))
+     &                 * dxdyi(i,j)*cff/dt
+              enddo
+            enddo
+          enddo
+        endif
       endif
 
       ! zeta* compensation: remove the exact depth integral of the
@@ -393,8 +462,19 @@
         enddo
       enddo
 
+#  ifdef NH_IMPLICIT_FS
+      call implicit_fs_surface_flux   ! Robin: scale w* at the surface by dzw/(dzw+beta)
+#  endif
+      ! provisional bottom-face flux: the force on the bottom half-cell
+      ! as a flux (the surface conversion above), removed by the
+      ! projection through the ghost pressure; w(0) = 0 is not stepped
+      do j=1,ny
+        do i=1,nx
+          wbot(i,j) = dt*rw(i,j,0)/(0.5*Hz(i,j,1))
+        enddo
+      enddo
       call nhmg_solve(nx,ny,nz,bf,padd_X,padd_E,
-     &           u(:,:,:,nnew),v(:,:,:,nnew),w(:,:,:,nnew) )
+     &         u(:,:,:,nnew),v(:,:,:,nnew),w(:,:,:,nnew),wbot )
 
 
       ! At this point u,v,w are fluxes with the dimension of m^3/s
@@ -416,6 +496,24 @@
             nhdv(i,j,k,iprec1) = mggrid(1)%dv(k,j,i)/dt !stored as a trend
           enddo
         enddo
+#ifdef NH_IMPLICIT_FS
+        ! the physical east/north faces were converted to fluxes above
+        ! and are summed into DU_avg1 by implicit_fs_finish: apply their
+        ! correction (radiating open faces; zero for walls and clamped
+        ! faces) and return them to dz*u units as well
+        if (east_bnd) then
+          do j=1,ny
+            u(nx+1,j,k,nnew) = (u(nx+1,j,k,nnew)
+     &                          + mggrid(1)%du(k,j,nx+1))*pn_u(nx+1,j)
+          enddo
+        endif
+        if (north_bnd) then
+          do i=1,nx
+            v(i,ny+1,k,nnew) = (v(i,ny+1,k,nnew)
+     &                          + mggrid(1)%dv(k,ny+1,i))*pm_v(i,ny+1)
+          enddo
+        endif
+#endif
 
         if (k==nz) then
           do j=1,ny
@@ -437,12 +535,40 @@
           enddo
         endif
       enddo
+      ! bottom face: the projection removes the provisional flux
+      ! exactly (w stays 0); its trend is kept for the diagnostics
+      do j=1,ny
+        do i=1,nx
+          nhdw(i,j,0,iprec1) = mggrid(1)%dw(1,j,i)/dt
+        enddo
+      enddo
+
+      if (diag_uv) then                 ! projection correction terms
+        do k=1,nz
+          do j=1,ny
+            do i=1,nx
+              Udiag(i,j,k,inhp) = nhdu(i,j,k,iprec1)*pn_u(i,j)
+              Vdiag(i,j,k,inhp) = nhdv(i,j,k,iprec1)*pm_v(i,j)
+              if (k<nz) then
+                Wdiag(i,j,k,iwnhp) = nhdw(i,j,k,iprec1)*dxdyi(i,j)
+     &                              *0.5*(Hz(i,j,k+1)+Hz(i,j,k))
+              else
+                Wdiag(i,j,k,iwnhp) = nhdw(i,j,k,iprec1)*dxdyi(i,j)
+     &                              *0.5* Hz(i,j,k)
+              endif
+            enddo
+          enddo
+        enddo
+      endif
 
       ! u,v, and w contain again dz*u,dz*v, and dz*w
 
       iprec1 = 1+mod(iprec1,2)
       iprec2 = 1+mod(iprec2,2)
 
+#  ifdef NH_IMPLICIT_FS
+      call implicit_fs_finish   ! zeta(n+1), DU_avg1, DU_avg2 from the final transports
+#  endif
 # endif /* NHMG */
 
 

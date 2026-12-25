@@ -513,9 +513,14 @@ c    &            -0.75*rx(i,j)-0.125*(rx(i,j-1)+rx(i,j+1))
          do i=1,nx
             rw(i,j,nz) = -0.5*dR(i,nz)*Hz(i,j,nz)
          enddo
+         do i=1,nx                  ! bottom half-cell: mirror of the
+            rw(i,j,0) = -0.5*dR(i,1)*Hz(i,j,1)   ! surface row
+         enddo
       enddo
-      if (diag_w.and.calc_diag) then
-!       Wdiag(1:nx,1:ny,:,iwprsgr) =rw(1:nx,1:ny,:)*dxdyi
+      if (CORR_STAGE.and.calc_diag.and.diag_uv) then
+        do k=1,nz
+          Wdiag(1:nx,1:ny,k,iwpgr) = rw(1:nx,1:ny,k)*dxdyi
+        enddo
       endif
 # endif /* NHMG */
 

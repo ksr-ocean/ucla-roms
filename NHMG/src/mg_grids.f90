@@ -27,7 +27,7 @@ module mg_grids
      integer(kind=ip) :: nx,ny,nz                     ! Subdomain dimensions (whithout halo points)
      integer(kind=ip) :: npx, npy                     ! Number of processes
      integer(kind=ip) :: incx, incy                   ! ??
-     integer(kind=ip) :: Ng2D, Ng ,Ngp                ! Size for 2D and 3D arrays (included halo=1)
+     integer(kind=ip) :: Ng2D                         ! size of a 2D array to gather (halo included)
      integer(kind=ip) :: gather                       ! Gathering activated (1) or not (0)
      integer(kind=ip) :: ngx, ngy                     ! Gathering in x and y (is 1 or 2 (and generally 2))
      integer(kind=ip) :: key                          ! Gathering key
@@ -39,6 +39,13 @@ module mg_grids
      real(kind=rp),dimension(:,:,:),pointer :: p => null()    ! Pressure
      real(kind=rp),dimension(:,:,:),pointer :: b => null()    ! Right-hand side
      real(kind=rp),dimension(:,:,:),pointer :: r => null()    ! Residual
+     ! bottom ghost pressure level: one row per column
+     real(kind=rp),dimension(:,:)  ,pointer :: pg => null()   ! ghost pressure: level 0 of p
+     real(kind=rp),dimension(:,:)  ,pointer :: bg => null()   ! its rhs (provisional bottom flux)
+     real(kind=rp),dimension(:,:)  ,pointer :: rg => null()   ! its residual
+     real(kind=rp),dimension(:,:,:),pointer :: cAg => null()  ! its row: (6,j,i) = diag, and the
+                                                              ! couplings to p(1) at (j,i),(j-1,i),(j+1,i),(j,i-1),(j,i+1)
+     real(kind=rp),dimension(:,:)  ,pointer :: dummy2 => null() ! 2D gather buffer for pg/bg/rg
 
      real(kind=rp),dimension(:,:,:),pointer :: px => null()    ! Pressure
      real(kind=rp),dimension(:,:,:),pointer :: py => null()    ! Right-hand side
@@ -49,15 +56,14 @@ module mg_grids
      real(kind=rp),dimension(:,:)  ,pointer :: dxu => null()  ! Mesh in x  (1 halo point)
      real(kind=rp),dimension(:,:)  ,pointer :: dyv => null()  ! Mesh in y  (1 halo point)
      real(kind=rp),dimension(:,:,:),pointer :: dz => null()   ! Mesh in z at w point   (nz  , 2 halo points)
+     real(kind=rp),dimension(:,:)  ,pointer :: leak => null() ! open-boundary leak per unit dz, per cell (coarse levels)
+     real(kind=rp),dimension(:,:)  ,pointer :: lmsk => null() ! fluid fraction of the column (1 fluid, 0 land)
 
      ! All these variables are dependent on dx, dy, and dz
      real(kind=rp),dimension(:,:,:),pointer :: dzw   => null() ! Cell height at w-points
      real(kind=rp),dimension(:,:,:),pointer :: Arx   => null() ! Cell face surface at u-points
      real(kind=rp),dimension(:,:,:),pointer :: Ary   => null() ! Cell face surface at v-points
      real(kind=rp),dimension(:,:)  ,pointer :: Arz   => null() !
-     real(kind=rp),dimension(:,:)  ,pointer :: beta  => null() !
-     real(kind=rp),dimension(:,:)  ,pointer :: gamu  => null() !
-     real(kind=rp),dimension(:,:)  ,pointer :: gamv  => null() !
      real(kind=rp),dimension(:,:,:),pointer :: zxdy  => null() ! Slopes in x-direction defined at rho-points * dy
      real(kind=rp),dimension(:,:,:),pointer :: zydx  => null() ! Slopes in y-direction defined at rho-points * dx
      real(kind=rp),dimension(:,:,:),pointer :: alpha => null() ! All levels
@@ -70,7 +76,7 @@ module mg_grids
      ! Gathering buffers, allocated only if gathering is activated (coarsen grids!)
      real(kind=rp),dimension(:,:,:)    ,pointer :: dummy3 => null()         ! A dummy 3D array for gathering
      real(kind=rp),dimension(:,:,:,:)  ,pointer :: gatherbuffer2D => null() ! 2D
-     real(kind=rp),dimension(:,:,:,:,:),pointer :: gatherbuffer   => null() ! 3D nz
+     real(kind=rp),dimension(:),pointer :: gatherbuffer => null()  ! flat 3D gather buffer
 
      ! croco exchange arrays: resized and reshaped (i,j,k)=>(k,j,i)
      real(kind=rp),dimension(:,:,:)  ,pointer :: du => null()
@@ -198,6 +204,8 @@ contains
        allocate(grid(lev)%dy(0:ny+1,0:nx+1))
        allocate(grid(lev)%dxu(0:ny+1,0:nx+1))
        allocate(grid(lev)%dyv(0:ny+1,0:nx+1))
+       allocate(grid(lev)%leak(0:ny+1,0:nx+1)); grid(lev)%leak = 0._rp
+       allocate(grid(lev)%lmsk(0:ny+1,0:nx+1)); grid(lev)%lmsk = 1._rp
     enddo
 
     do lev=1,nlevs ! set_vert_grids
@@ -215,9 +223,6 @@ contains
        allocate(grid(lev)%Arx( nz  ,0:ny+1,1:nx+1)) ! at u point
        allocate(grid(lev)%Ary( nz  ,1:ny+1,0:nx+1)) ! at v point
        allocate(grid(lev)%Arz(      0:ny+1,0:nx+1)) ! at w point
-       allocate(grid(lev)%beta(     0:ny+1,0:nx+1)) !
-       allocate(grid(lev)%gamu(     0:ny+1,0:nx+1)) !
-       allocate(grid(lev)%gamv(     0:ny+1,0:nx+1)) !
        allocate(grid(lev)%zxdy(nz  ,0:ny+1,0:nx+1)) ! at rho point
        allocate(grid(lev)%zydx(nz  ,0:ny+1,0:nx+1)) ! at rho point
        allocate(grid(lev)%alpha(nz ,0:ny+1,0:nx+1)) ! at rho point
@@ -238,9 +243,16 @@ contains
        nx = grid(lev)%nx
        ny = grid(lev)%ny
        nz = grid(lev)%nz
-       allocate(grid(lev)%p(nz,0:ny+1,0:nx+1))
-       allocate(grid(lev)%b(nz,0:ny+1,0:nx+1))
-       allocate(grid(lev)%r(nz,0:ny+1,0:nx+1))
+       ! level 0 of p, b, r is the ghost row: one halo exchange and one
+       ! gather carry the cells and the ghost row together
+       allocate(grid(lev)%p(0:nz,0:ny+1,0:nx+1));  grid(lev)%p = 0._rp
+       allocate(grid(lev)%b(0:nz,0:ny+1,0:nx+1));  grid(lev)%b = 0._rp
+       allocate(grid(lev)%r(0:nz,0:ny+1,0:nx+1));  grid(lev)%r = 0._rp
+       ! (bounds remapped: a plain section pointer would start at 1)
+       grid(lev)%pg(0:,0:) => grid(lev)%p(0,:,:)
+       grid(lev)%bg(0:,0:) => grid(lev)%b(0,:,:)
+       grid(lev)%rg(0:,0:) => grid(lev)%r(0,:,:)
+       allocate(grid(lev)%cAg(6,0:ny+1,0:nx+1));  grid(lev)%cAg = 0._rp
     enddo
 
     do lev=1,nlevs !
@@ -514,6 +526,9 @@ contains
     nl1 = 1+floor( log( nhg * one / nhmin * one) / log(two) )
 
     nl2 = 1+floor( log( nzg * one / nzmin * one) / log(two) ) +1
+    ! ghost bottom: every level keeps its ghost row below a column of
+    ! at least two cells (no 2D levels)
+    nl2 = nl2 - 1
 
     nlevs = min(nl1,nl2) ! The number of grid levels in the MG.
 
@@ -751,15 +766,13 @@ contains
 
           nx = nx/ngx ! ngx is 1 or 2 (and generally 2)
           ny = ny/ngy ! ngy is 1 or 2 (and generally 2)
-          allocate(grid(lev)%dummy3(nz,0:ny+1,0:nx+1))
+          allocate(grid(lev)%dummy3(0:nz,0:ny+1,0:nx+1))
+          allocate(grid(lev)%dummy2(0:ny+1,0:nx+1))
 
           allocate(grid(lev)%gatherbuffer2D(0:ny+1,0:nx+1,0:ngx-1,0:ngy-1))
-          allocate(grid(lev)%gatherbuffer (1:nz  ,0:ny+1,0:nx+1,0:ngx-1,0:ngy-1))
+          allocate(grid(lev)%gatherbuffer((nz+1)*(ny+2)*(nx+2)*ngx*ngy))   ! flat: nz or nz+1 planes
 
-          ! number of elements of dummy3
           grid(lev)%Ng2D=(nx+2)*(ny+2)
-          grid(lev)%Ng  =(nx+2)*(ny+2)*nz
-          grid(lev)%Ngp  =(nx+2)*(ny+2)*(nz+1)
 
        endif
 
@@ -806,6 +819,9 @@ contains
           if (associated(grid(lev)%p))              deallocate(grid(lev)%p)
           if (associated(grid(lev)%b))              deallocate(grid(lev)%b)
           if (associated(grid(lev)%r))              deallocate(grid(lev)%r)
+          nullify(grid(lev)%pg, grid(lev)%bg, grid(lev)%rg)
+          if (associated(grid(lev)%cAg))            deallocate(grid(lev)%cAg)
+          if (associated(grid(lev)%dummy2))         deallocate(grid(lev)%dummy2)
           if (associated(grid(lev)%dx))             deallocate(grid(lev)%dx)
           if (associated(grid(lev)%dy))             deallocate(grid(lev)%dy)
           if (associated(grid(lev)%dz))             deallocate(grid(lev)%dz)

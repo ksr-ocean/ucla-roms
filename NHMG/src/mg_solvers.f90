@@ -52,6 +52,7 @@ contains
     nite=0
 
     res0 = sum(grid(1)%b(1:nz,1:ny,1:nx)**2)
+    res0 = res0 + sum(grid(1)%bg(1:ny,1:nx)**2)
     call global_sum(1,res0,bnorm)
     bnorm = sqrt(bnorm)
     fac = sqrt(1./(nx*ny*nz))
@@ -69,7 +70,7 @@ contains
 
        call Fcycle()
 
-       call compute_residual(1,rnorm)
+       call compute_residual(1,rnorm,after_rb=ns_post>0)   ! cycle ends with the level-1 post-sweep
        rnorm = rnorm/bnorm
        conv = res0/rnorm ! error reduction after this iteration
        res0 = rnorm
@@ -104,7 +105,7 @@ contains
   !---------------------------------------------------------------------
   subroutine Fcycle()
 
-    integer(kind=ip):: lev,maxlev
+    integer(kind=ip):: lev,maxlev,i,j,k
 
     call tic(1,'Fcycle')
 
@@ -112,7 +113,15 @@ contains
 
     do lev=1,maxlev-1
        call fine2coarse(lev)
-       grid(lev+1)%r=grid(lev+1)%b
+       ! copy with loops: a whole-array assignment between pointer arrays
+       ! builds a full-field stack temporary (possible aliasing)
+       do i = lbound(grid(lev+1)%b,3), ubound(grid(lev+1)%b,3)
+          do j = lbound(grid(lev+1)%b,2), ubound(grid(lev+1)%b,2)
+             do k = lbound(grid(lev+1)%b,1), ubound(grid(lev+1)%b,1)
+                grid(lev+1)%r(k,j,i) = grid(lev+1)%b(k,j,i)
+             enddo
+          enddo
+       enddo
     enddo
 
     call relax(maxlev, ns_coarsest)
@@ -135,7 +144,7 @@ contains
 
     do lev=lev1,nlevs-1
        call relax(lev,ns_pre)
-       call compute_residual(lev,rnorm)
+       call compute_residual(lev,rnorm,after_rb=ns_pre>0)
        call fine2coarse(lev)
     enddo
 

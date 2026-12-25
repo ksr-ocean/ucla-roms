@@ -48,6 +48,8 @@
       ! w_metric work space: C2 u,v advection forces and the slope
       ! tilt z_x*u + z_y*v at w-levels (see w_metric)
       real,allocatable,dimension(:,:,:) :: cu2,cv2,tilt
+      real,allocatable,dimension(:,:),public :: wbot  ! provisional bottom
+                                     ! flux W*(0) of the ghost bottom
 # endif
 
       public init_advection
@@ -68,6 +70,7 @@
       public w_vadv_c4
 # ifdef NHMG
       public w_metric
+      public w_retilt
 # endif
 
       contains
@@ -103,7 +106,8 @@
       allocate(cu2 (GLOBAL_2D_ARRAY,  nz))
       allocate(cv2 (GLOBAL_2D_ARRAY,  nz))
       allocate(tilt(GLOBAL_2D_ARRAY,0:nz))
-      cu2 = 0.;  cv2 = 0.;  tilt = 0.
+      allocate(wbot(GLOBAL_2D_ARRAY))
+      cu2 = 0.;  cv2 = 0.;  tilt = 0.;  wbot = 0.
 # endif
 
       end subroutine init_advection !]
@@ -1451,6 +1455,11 @@
           rw(i,j,k) = rw(i,j,k) -FC(i,k+1)+FC(i,k)
         enddo
       enddo
+# ifdef NHMG
+      do i=1,nx                      ! bottom half-cell (w(0) = 0 is not
+        rw(i,j,0) = rw(i,j,0) -FC(i,1)   ! stepped): the flux FC(1) leaves it
+      enddo
+# endif
 
       ! flux at surface is zero because it moves with omega.
       ! this also takes care of the half-volume of w(nz)
@@ -1502,6 +1511,11 @@
           rw(i,j,k) = rw(i,j,k) -FC(i,k+1)+FC(i,k)
         enddo
       enddo
+# ifdef NHMG
+      do i=1,nx                      ! bottom half-cell (w(0) = 0 is not
+        rw(i,j,0) = rw(i,j,0) -FC(i,1)   ! stepped): the flux FC(1) leaves it
+      enddo
+# endif
 
       ! flux at surface is zero because it moves with omega.
       ! this also takes care of the half-volume of w(nz)
@@ -1512,6 +1526,82 @@
       end subroutine w_vadv_c4 !]
 !----------------------------------------------------------------
 # ifdef NHMG
+      subroutine calc_tilt(it) ![
+      ! tilt = z_x*u + z_y*v at the w-levels for time slot it, with
+      ! NHMG's slopes (frozen with the projection matrix) and T's W-row
+      ! averaging: cell slope x mean face velocity, mean of the two
+      ! cells sharing the level; one cell at the surface and, with the
+      ! ghost bottom, at the bottom face (w(0) = 0: w_c = tilt there,
+      ! the kinematic condition); 0 at the bottom with the reduced T,
+      ! whose bottom face carries no momentum.
+      use mg_grids, only: mggrid => grid
+
+      ! input
+      integer, intent(in) :: it
+      ! local
+      integer :: i,j,k
+
+      do k=1,nz
+        do j=0,ny+1
+          do i=0,nx+1
+            tilt(i,j,k) =
+     &        mggrid(1)%zxdy(k,j,i)/mggrid(1)%dy(j,i)
+     &                 *0.5*(u(i,j,k,it)+u(i+1,j,k,it))
+     &      + mggrid(1)%zydx(k,j,i)/mggrid(1)%dx(j,i)
+     &                 *0.5*(v(i,j,k,it)+v(i,j+1,k,it))
+          enddo
+        enddo
+      enddo
+      tilt(:,:,0) = tilt(:,:,1)      ! cell 1 (before the averaging)
+      do k=1,nz-1                    ! in place: tilt(k+1) still cell k+1
+        do j=0,ny+1
+          do i=0,nx+1
+            tilt(i,j,k) = 0.5*(tilt(i,j,k)+tilt(i,j,k+1))
+          enddo
+        enddo
+      enddo
+
+      end subroutine calc_tilt !]
+!----------------------------------------------------------------
+      subroutine w_retilt(cff) ![
+      ! w -> w + cff*tilt at time levels n and n-1, with the current
+      ! NHMG slopes.  Called around nhmg_matrices, cff=+1 before and
+      ! -1 after: the prognostic w is relative to the sigma slopes
+      ! that T froze, so refreshing the slopes without this shift
+      ! would jump the Cartesian velocity w_c = w + tilt (and the
+      ! kinetic energy) by (dz_x)*u + (dz_y)*v.  This is the lumped
+      ! slope-tendency term U dz_x/dt + V dz_y/dt of the W equation.
+      ! The shift leaves a sigma-frame divergence of second order in
+      ! the slope change, removed by the next projection.
+
+      ! input
+      real, intent(in) :: cff
+      ! local
+      integer :: i,j,k,it,indx
+
+      indx = 3-nstp
+      do it=1,2
+        if (it==1) then
+          call calc_tilt(nstp)
+        else
+          call calc_tilt(indx)
+        endif
+        do k=1,nz
+          do j=0,ny+1
+            do i=0,nx+1
+              if (it==1) then
+                w(i,j,k,nstp) = w(i,j,k,nstp) + cff*tilt(i,j,k)
+              else
+                w(i,j,k,indx) = w(i,j,k,indx) + cff*tilt(i,j,k)
+              endif
+            enddo
+          enddo
+        enddo
+      enddo
+      call exchange_xxx(w(:,:,:,nstp),w(:,:,:,indx))
+
+      end subroutine w_retilt !]
+!----------------------------------------------------------------
       subroutine w_metric(ru,rv,rw) ![
 
       ! Metric terms of the W equation and the bottom-row completion
@@ -1527,9 +1617,13 @@
       ! gives the metric terms as
       !     metric = adv_c2(tilt) + dzw * [W-row of T](a_u, a_v, 0),
       !     a_u = CU_c2/(dxu*Arx),  a_v = CV_c2/(dyv*Ary),
-      ! with CU_c2, CV_c2 the C2 flux-form advection forces of u and v,
-      ! and the k=1 rows of T (gamma, beta: the eliminated bottom w)
-      ! completing ru, rv.  Both pieces use the same C2 operator, so
+      ! with CU_c2, CV_c2 the C2 flux-form advection forces of u and v.
+      ! The k=1 rows of T are interior rows (ru, rv unchanged) and the
+      ! bottom face is a half-cell control volume like the surface one,
+      ! with its own row rw(0) (adv(tilt) and the kinematic row of T);
+      ! w(0) = 0 is never stepped, rw(0) is handed to the projection as
+      ! a provisional bottom flux and removed through the ghost pressure.
+      ! Both pieces use the same C2 operator, so
       ! the transport parts cancel and what remains is the local
       ! source U u.grad(z_x) + V u.grad(z_y): no derivative acts on
       ! the velocity, no dispersion, no dt constraint.  The forces are
@@ -1554,8 +1648,8 @@
       real,dimension(GLOBAL_2D_ARRAY,  nz) :: ru,rv
       real,dimension(GLOBAL_2D_ARRAY,0:nz) :: rw
       ! local
-      integer :: i,j,k
-      real    :: cff,Uflxw,Vflxw,dwr,gam,dflag
+      integer :: i,j,k,k0
+      real    :: cff,Uflxw,Vflxw,dwr,dflag
 
       if (.not.uv_adv) return
 
@@ -1565,29 +1659,8 @@
         dflag = 1.
       endif
 
-      !-- 1. tilt = z_x*u + z_y*v at w-levels (T's W-row averaging:
-      !      cell slope x mean face velocity, mean of the two cells
-      !      sharing the level; one cell at the surface; 0 at the
-      !      bottom face, which carries no momentum) -----------------
-      do k=1,nz
-        do j=0,ny+1
-          do i=0,nx+1
-            tilt(i,j,k) =
-     &        mggrid(1)%zxdy(k,j,i)/mggrid(1)%dy(j,i)
-     &                 *0.5*(u(i,j,k,nrhs)+u(i+1,j,k,nrhs))
-     &      + mggrid(1)%zydx(k,j,i)/mggrid(1)%dx(j,i)
-     &                 *0.5*(v(i,j,k,nrhs)+v(i,j+1,k,nrhs))
-          enddo
-        enddo
-      enddo
-      do k=1,nz-1                    ! in place: tilt(k+1) still cell k+1
-        do j=0,ny+1
-          do i=0,nx+1
-            tilt(i,j,k) = 0.5*(tilt(i,j,k)+tilt(i,j,k+1))
-          enddo
-        enddo
-      enddo
-      tilt(:,:,0) = 0.
+      !-- 1. tilt = z_x*u + z_y*v at w-levels ----------------------
+      call calc_tilt(nrhs)
 
       !-- 2. C2 u-CV advection force, faces i=1..nx+1, rows j=0..ny,
       !      total vertical flux We+Wi ----------------------------------
@@ -1687,12 +1760,15 @@
       endif
 
       !-- 4. rw += adv_c2(tilt): horizontal (level-averaged fluxes,
-      !      half flux in the surface half-cell) and vertical (total
-      !      flux, no flux through bottom face or moving surface) ------
-      do k=1,nz
+      !      half flux in the surface and bottom half-cells) and
+      !      vertical (total flux, none through the bottom face or the
+      !      moving surface); level 0 is the bottom half-cell ---------
+      do k=0,nz
         do j=1,ny
           do i=1,nx+1
-            if (k<nz) then
+            if (k==0) then
+              Uflxw = 0.5* FlxU(i,j,1)
+            elseif (k<nz) then
               Uflxw = 0.5*(FlxU(i,j,k)+FlxU(i,j,k+1))
             else
               Uflxw = 0.5* FlxU(i,j,k)
@@ -1702,7 +1778,9 @@
         enddo
         do j=1,ny+1
           do i=1,nx
-            if (k<nz) then
+            if (k==0) then
+              Vflxw = 0.5* FlxV(i,j,1)
+            elseif (k<nz) then
               Vflxw = 0.5*(FlxV(i,j,k)+FlxV(i,j,k+1))
             else
               Vflxw = 0.5* FlxV(i,j,k)
@@ -1723,7 +1801,16 @@
             cff = 0.5*( We(i,j,k  )+Wi(i,j,k  )
      &                 +We(i,j,k-1)+Wi(i,j,k-1) )
             wrk2(i,j) = cff*0.5*(tilt(i,j,k)+tilt(i,j,k-1))
-            if (k>1) rw(i,j,k-1) = rw(i,j,k-1) + wrk1(i,j) - wrk2(i,j)
+            if (k>1) then
+              rw(i,j,k-1) = rw(i,j,k-1) + wrk1(i,j) - wrk2(i,j)
+            else
+              ! leaves the bottom half-cell; with it the implicit part
+              ! of the w flux (C2, explicit here: the kernels give the
+              ! bottom row their We flux, vmix_solve_w applies Wi to
+              ! w(1) only)
+              rw(i,j,0) = rw(i,j,0) - wrk2(i,j)
+     &                  - 0.25*(Wi(i,j,1)+Wi(i,j,0))*w(i,j,1,nrhs)
+            endif
             wrk1(i,j) = wrk2(i,j)
           enddo
         enddo
@@ -1764,34 +1851,19 @@
           rw(i,j,k) = rw(i,j,k) + dflag*mggrid(1)%dzw(k+1,j,i)*dwr
         enddo
       enddo
-
-      !-- 6. bottom rows of u,v: gamma scaling and beta cross terms
-      !      (the k=1 rows of T applied to a_u,a_v; interior rows of
-      !      T leave the advection forces unchanged) ------------------
-      do j=1,ny
-        do i=1,nx
-          if (i==1 .and. west_bnd) cycle
-          gam = 0.5*( mggrid(1)%gamu(j,i)+mggrid(1)%gamu(j,i-1) )
-          ru(i,j,1) = ru(i,j,1) + (gam-1.)*cu2(i,j,1)
-     &      - mggrid(1)%dxu(j,i)*(
-     &          mggrid(1)%beta(j,i-1)*( cv2(i-1,j  ,1)/mggrid(1)%Ary(1,j  ,i-1)
-     &                                 +cv2(i-1,j+1,1)/mggrid(1)%Ary(1,j+1,i-1) )
-     &         +mggrid(1)%beta(j,i  )*( cv2(i  ,j  ,1)/mggrid(1)%Ary(1,j  ,i  )
-     &                                 +cv2(i  ,j+1,1)/mggrid(1)%Ary(1,j+1,i  ) ) )
+      k = 1                              ! bottom row: the kinematic row
+      do j=1,ny                          ! of T, mirror of the surface
+        do i=1,nx                        ! row (NHMG cell 1)
+          dwr = -0.5*(
+     &       mggrid(1)%zxdy(k,j,i)*( cu2(i  ,j,k)/mggrid(1)%Arx(k,j,i  )
+     &                              +cu2(i+1,j,k)/mggrid(1)%Arx(k,j,i+1) )
+     &      +mggrid(1)%zydx(k,j,i)*( cv2(i,j  ,k)/mggrid(1)%Ary(k,j  ,i)
+     &                              +cv2(i,j+1,k)/mggrid(1)%Ary(k,j+1,i) )
+     &                )
+          rw(i,j,0) = rw(i,j,0) + mggrid(1)%dzw(1,j,i)*dwr
         enddo
       enddo
-      do j=1,ny
-        if (j==1 .and. south_bnd) cycle
-        do i=1,nx
-          gam = 0.5*( mggrid(1)%gamv(j,i)+mggrid(1)%gamv(j-1,i) )
-          rv(i,j,1) = rv(i,j,1) + (gam-1.)*cv2(i,j,1)
-     &      - mggrid(1)%dyv(j,i)*(
-     &          mggrid(1)%beta(j-1,i)*( cu2(i  ,j-1,1)/mggrid(1)%Arx(1,j-1,i  )
-     &                                 +cu2(i+1,j-1,1)/mggrid(1)%Arx(1,j-1,i+1) )
-     &         +mggrid(1)%beta(j  ,i)*( cu2(i  ,j  ,1)/mggrid(1)%Arx(1,j  ,i  )
-     &                                 +cu2(i+1,j  ,1)/mggrid(1)%Arx(1,j  ,i+1) ) )
-        enddo
-      enddo
+      ! (the k=1 u,v rows of T are interior rows: ru, rv unchanged)
 
       end subroutine w_metric !]
 # endif /* NHMG */

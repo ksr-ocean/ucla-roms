@@ -143,7 +143,9 @@ contains
        do i = 1, nx
           do j = 1, ny
 
-             call relax_3D_8_heart(p,b,cA,i,j,nz)
+
+             call relax_3D_8_heart_g(lev,p,b,cA,i,j,nz)
+
 
           enddo ! j
        enddo    ! i
@@ -178,7 +180,9 @@ contains
           do i = 1, nx
              do j = 1+mod(i+rb,2),ny,2
 
-                call relax_3D_8_heart(p,b,cA,i,j,nz)
+
+                call relax_3D_8_heart_g(lev,p,b,cA,i,j,nz)
+
 
              enddo
           enddo
@@ -213,12 +217,14 @@ contains
              do i = 1 + mod(fc1-1,2), nx, 2
                 do j = 1 + mod(fc2-1,2), ny, 2
 
-                   call relax_3D_8_heart(p,b,cA,i,j,nz)
+
+                   call relax_3D_8_heart_g(lev,p,b,cA,i,j,nz)
+
 
                 enddo
              enddo
              call fill_halo(lev,p)
-          enddo
+             enddo
        enddo
     enddo
 
@@ -227,29 +233,33 @@ contains
   end subroutine relax_3D_8_FC
 
   !----------------------------------------
-  subroutine relax_3D_8_heart(p,b,cA,i,j,nz)
 
+  !----------------------------------------
+  subroutine relax_3D_8_heart_g(lev,p,b,cA,i,j,nz)
+    ! line relaxation of one column: the column holds the ghost
+    ! row (index 0) below the nz cells.  The ghost couples to its own
+    ! cell 1 through cA(2,1) and to the four neighbouring cells 1 through
+    ! cAg(3..6); the cell-1 row couples to the four neighbouring ghosts
+    ! through cA(5,1), cA(8,1) and the neighbours' cAg(3), cAg(5).  No
+    ! bottom xy pairs.
+    integer(kind=ip), intent(in) :: lev
     real(kind=rp),dimension(:,:,:)  , pointer, intent(inout):: p
     real(kind=rp),dimension(:,:,:)  , pointer, intent(in)   :: b
     real(kind=rp),dimension(:,:,:,:), pointer, intent(in)   :: cA
+    integer(kind=ip), intent(in) :: i,j,nz
+    integer(kind=ip) :: k, n
+    real(kind=rp), dimension(0:nz) :: rhs, d, ud, x
+    real(kind=rp), dimension(:,:), pointer :: pg,bg
+    real(kind=rp), dimension(:,:,:), pointer :: cAg
 
-    integer(kind=ip)                          , intent(in)  :: i
-    integer(kind=ip)                          , intent(in)  :: j
-    integer(kind=ip)                          , intent(in)  :: nz
+    pg => grid(lev)%pg;  bg => grid(lev)%bg;  cAg => grid(lev)%cAg
+    n = nz+1
 
-    !- Local -!
-    integer(kind=ip) :: k
-    real(kind=rp), dimension(nz) :: rhs, d, ud
-
-    ! Coefficients are stored in order of diagonals
-    ! cA(1,:,:,:)      -> p(k,j,i)
-    ! cA(2,:,:,:)      -> p(k-1,j,i)
-    ! cA(3,:,:,:)      -> p(k+1,j-1,i)
-    ! cA(4,:,:,:)      -> p(k,j-1,i)
-    ! cA(5,:,:,:)      -> p(k-1,j-1,i)
-    ! cA(6,:,:,:)      -> p(k+1,j,i-1)
-    ! cA(7,:,:,:)      -> p(k,j,i-1)
-    ! cA(8,:,:,:)      -> p(k-1,j,i-1)
+    ! ghost row (bottom face)
+    rhs(0) = bg(j,i) - cAg(3,j,i)*p(1,j-1,i) - cAg(4,j,i)*p(1,j+1,i) &
+                     - cAg(5,j,i)*p(1,j,i-1) - cAg(6,j,i)*p(1,j,i+1)
+    d(0)  = cAg(1,j,i)
+    ud(0) = cA(2,1,j,i)
 
     k=1 !lower level
     rhs(k) = b(k,j,i)                                              &
@@ -259,10 +269,8 @@ contains
          - cA(6,k,j,i)*p(k+1,j,i-1)                                &
          - cA(7,k,j,i)*p(k  ,j,i-1) - cA(7,k  ,j,i+1)*p(k  ,j,i+1) &
          - cA(8,k+1,j,i+1)*p(k+1,j,i+1)                            &
-!!  Special cross terms 
-         - cA(5,k,j,i)*p(k,j+1,i-1) - cA(5,k,j-1,i+1)*p(k,j-1,i+1) &
-         - cA(8,k,j,i)*p(k,j-1,i-1) - cA(8,k,j+1,i+1)*p(k,j+1,i+1)
-
+         - cA(5,k,j,i)*pg(j-1,i) - cAg(3,j+1,i)*pg(j+1,i)          &
+         - cA(8,k,j,i)*pg(j,i-1) - cAg(5,j,i+1)*pg(j,i+1)
     d(k)   = cA(1,k,j,i)
     ud(k)  = cA(2,k+1,j,i)
 
@@ -273,7 +281,7 @@ contains
             - cA(5,k,j,i)*p(k-1,j-1,i) - cA(5,k+1,j+1,i)*p(k+1,j+1,i) &
             - cA(6,k,j,i)*p(k+1,j,i-1) - cA(6,k-1,j,i+1)*p(k-1,j,i+1) &
             - cA(7,k,j,i)*p(k  ,j,i-1) - cA(7,k  ,j,i+1)*p(k  ,j,i+1) &
-            - cA(8,k,j,i)*p(k-1,j,i-1) - cA(8,k+1,j,i+1)*p(k+1,j,i+1) 
+            - cA(8,k,j,i)*p(k-1,j,i-1) - cA(8,k+1,j,i+1)*p(k+1,j,i+1)
        d(k)   = cA(1,k,j,i)
        ud(k)  = cA(2,k+1,j,i)
     enddo
@@ -285,13 +293,15 @@ contains
          - cA(5,k,j,i)*p(k-1,j-1,i)                                &
          - cA(6,k-1,j,i+1)*p(k-1,j,i+1) &
          - cA(7,k,j,i)*p(k  ,j,i-1) - cA(7,k  ,j,i+1)*p(k  ,j,i+1) &
-         - cA(8,k,j,i)*p(k-1,j,i-1) 
+         - cA(8,k,j,i)*p(k-1,j,i-1)
     d(k)   = cA(1,k,j,i)
+    ud(k)  = zero
 
-    call tridiag(nz,d,ud,rhs,p(:,j,i)) ! solve 1D tridiagonal system
+    call tridiag(n,d,ud,rhs,x)
+    pg(j,i)     = x(0)
+    p(1:nz,j,i) = x(1:nz)
 
-  end subroutine relax_3D_8_heart
-
+  end subroutine relax_3D_8_heart_g
   !----------------------------------------
   subroutine tridiag(l,d,dd,b,xc)
     !     Axc = b
@@ -320,9 +330,10 @@ contains
   end subroutine tridiag
 
   !----------------------------------------
-  subroutine compute_residual(lev,res)
+  subroutine compute_residual(lev,res,after_rb)
     integer(kind=ip), intent(in) :: lev
     real(kind=rp)   , intent(out):: res
+    logical, optional, intent(in) :: after_rb   ! p just relaxed by the RB line sweep
 
     real(kind=rp),dimension(:,:,:)  , pointer:: p
     real(kind=rp),dimension(:,:,:)  , pointer:: b
@@ -331,6 +342,11 @@ contains
 
     integer(kind=ip) :: nx, ny, nz, nd
     real(kind=rp) ::resloc
+    logical :: half
+
+    half = .false.
+    if (present(after_rb)) half = after_rb .and. &
+         (trim(relax_method)=='RB' .or. trim(relax_method)=='Red-Black')
 
     p  => grid(lev)%p
     b  => grid(lev)%b
@@ -348,11 +364,13 @@ contains
 
     else
 
-       call compute_residual_3D_8(res,p,b,r,cA,nx,ny,nz)
-
+       call compute_residual_3D_8_g(lev,res,p,b,r,cA,nx,ny,nz,half,   &
+            grid(lev)%neighb(4)==MPI_PROC_NULL, grid(lev)%neighb(2)==MPI_PROC_NULL, &
+            grid(lev)%neighb(1)==MPI_PROC_NULL, grid(lev)%neighb(3)==MPI_PROC_NULL)
     end if
 
-    call fill_halo(lev,r)
+    ! no halo fill of r: the restriction reads the interior only and the
+    ! gather path refreshes the coarse halos itself
 
     if (lev < 2) then
        resloc=res
@@ -400,35 +418,49 @@ contains
   end subroutine compute_residual_2D_5
 
   !----------------------------------------
-  subroutine compute_residual_3D_8(res,p,b,r,cA,nx,ny,nz)
 
+  !----------------------------------------
+  subroutine compute_residual_3D_8_g(lev,res,p,b,r,cA,nx,ny,nz,half,west,east,south,north)
+    ! residual of the 15-point operator: the k=1 rows couple to
+    ! the ghost rows instead of the bottom xy pairs, and the ghost rows
+    ! (grid%rg) are part of the residual.  After the RB line sweep the
+    ! second-colour columns are exact in every row, ghost included (no
+    ! same-colour couplings remain), except next to a physical wall.
+    integer(kind=ip), intent(in) :: lev
     real(kind=rp)                            , intent(out)  :: res
     real(kind=rp),dimension(:,:,:)  , pointer, intent(inout):: p
     real(kind=rp),dimension(:,:,:)  , pointer, intent(in)   :: b
     real(kind=rp),dimension(:,:,:)  , pointer, intent(inout)   :: r
     real(kind=rp),dimension(:,:,:,:), pointer, intent(in)   :: cA
     integer(kind=ip)                        , intent(in)   :: nx, ny, nz
-
-    ! Coefficients are stored in order of diagonals
-    ! cA(1,:,:,:)      -> p(k,j,i)
-    ! cA(2,:,:,:)      -> p(k-1,j,i)
-    ! cA(3,:,:,:)      -> p(k+1,j-1,i)
-    ! cA(4,:,:,:)      -> p(k,j-1,i)
-    ! cA(5,:,:,:)      -> p(k-1,j-1,i)
-    ! cA(6,:,:,:)      -> p(k+1,j,i-1)
-    ! cA(7,:,:,:)      -> p(k,j,i-1)
-    ! cA(8,:,:,:)      -> p(k-1,j,i-1)
-
+    logical                                  , intent(in)   :: half
+    logical                                  , intent(in)   :: west,east,south,north
+    real(kind=rp), dimension(:,:), pointer :: pg,bg,rg
+    real(kind=rp), dimension(:,:,:), pointer :: cAg
     integer(kind=ip)           :: i,j,k
 
+    pg => grid(lev)%pg;  bg => grid(lev)%bg;  rg => grid(lev)%rg;  cAg => grid(lev)%cAg
     res = zero
 
     do i = 1,nx
        do j = 1,ny
 
+          if (half .and. mod(i+j,2) == 1 .and. .not. (         &
+               (west .and. i==1) .or. (east .and. i==nx) .or.  &
+               (south .and. j==1) .or. (north .and. j==ny) )) then
+             r(1:nz,j,i) = zero;  rg(j,i) = zero
+             cycle
+          endif
+
+          rg(j,i) = bg(j,i) - cAg(1,j,i)*pg(j,i) - cA(2,1,j,i)*p(1,j,i)  &
+               - cAg(3,j,i)*p(1,j-1,i) - cAg(4,j,i)*p(1,j+1,i)           &
+               - cAg(5,j,i)*p(1,j,i-1) - cAg(6,j,i)*p(1,j,i+1)
+          res = res + rg(j,i)*rg(j,i)
+
           k=1 !lower level
           r(k,j,i) = b(k,j,i)                                           &
                - cA(1,k,j,i)*p(k,j,i)                                   &
+               - cA(2,k,j,i)*pg(j,i)                                    &
                - cA(2,k+1,j,i)*p(k+1,j,i)                               &
                - cA(3,k,j,i)*p(k+1,j-1,i)                               &
                - cA(4,k,j,i)*p(k  ,j-1,i) - cA(4,k  ,j+1,i)*p(k  ,j+1,i)&
@@ -436,10 +468,8 @@ contains
                - cA(6,k,j,i)*p(k+1,j,i-1)                               &
                - cA(7,k,j,i)*p(k  ,j,i-1) - cA(7,k  ,j,i+1)*p(k  ,j,i+1)&
                - cA(8,k+1,j,i+1)*p(k+1,j,i+1)                           &
-!!  Special cross terms 
-               - cA(5,k,j,i)*p(k,j+1,i-1) - cA(5,k,j-1,i+1)*p(k,j-1,i+1)&
-               - cA(8,k,j,i)*p(k,j-1,i-1) - cA(8,k,j+1,i+1)*p(k,j+1,i+1)
-
+               - cA(5,k,j,i)*pg(j-1,i) - cAg(3,j+1,i)*pg(j+1,i)         &
+               - cA(8,k,j,i)*pg(j,i-1) - cAg(5,j,i+1)*pg(j,i+1)
           res = res+r(k,j,i)*r(k,j,i)
 
           do k = 2,nz-1 !interior levels
@@ -452,7 +482,6 @@ contains
                   - cA(6,k,j,i)*p(k+1,j,i-1) - cA(6,k-1,j,i+1)*p(k-1,j,i+1)&
                   - cA(7,k,j,i)*p(k  ,j,i-1) - cA(7,k  ,j,i+1)*p(k  ,j,i+1)&
                   - cA(8,k,j,i)*p(k-1,j,i-1) - cA(8,k+1,j,i+1)*p(k+1,j,i+1)
-
              res = res+r(k,j,i)*r(k,j,i)
           enddo
 
@@ -466,12 +495,11 @@ contains
                - cA(6,k-1,j,i+1)*p(k-1,j,i+1)                           &
                - cA(7,k,j,i)*p(k  ,j,i-1) - cA(7,k  ,j,i+1)*p(k  ,j,i+1)&
                - cA(8,k,j,i)*p(k-1,j,i-1)
-
           res = res+r(k,j,i)*r(k,j,i)
 
        enddo
     enddo
 
-  end subroutine compute_residual_3D_8
+  end subroutine compute_residual_3D_8_g
 
 end module mg_relax

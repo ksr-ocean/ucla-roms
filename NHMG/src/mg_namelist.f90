@@ -26,6 +26,20 @@ module mg_namelist
   integer(kind=ip)  :: output_freq = 100000000 ! Number of iterations between output of statistics
 
   logical           :: surface_neumann  = .true.
+  logical           :: coarse_galerkin  = .false. !- coarse operators by aggregation (Galerkin) of the
+                                                  !- fine one (always for a 2D level); .false.: geometric
+  real(kind=rp)     :: robin_beta = 0._rp  !- implicit free surface: q + robin_beta dq/dz = f at the
+                                          !- surface (0 = Dirichlet); set at run time by the caller
+  real(kind=rp), allocatable :: sfcfac(:,:) !- fine-grid per-column multiplier of the surface factor
+                                          !- (j,i): 1 Robin/Dirichlet, 0 prescribed surface flux
+                                          !- (clamped open-boundary cells); allocated by the caller
+  real(kind=rp), allocatable :: obcrob_u(:,:), obcrob_v(:,:)
+                                          !- fine-grid radiating (implicit Flather) open faces, (j,i)
+                                          !- on u faces 1..nx+1 / v faces 1..ny+1: n/(theta c dt) with
+                                          !- n the outward normal sign (-1 west/south, +1 east/north),
+                                          !- c = sqrt(g h); 0 elsewhere. The face flux correction is
+                                          !- du = obcrob_u*Arx*p(adjacent cell): a diagonal-only,
+                                          !- symmetric leak term. Allocated by the caller (implicit_fs).
 
   logical           :: east_west_perio = .false.
   logical           :: north_south_perio = .false.
@@ -43,6 +57,7 @@ module mg_namelist
        netcdf_output , &
        output_freq   , &
        surface_neumann, &
+       coarse_galerkin, &
        east_west_perio, &
        north_south_perio
 
@@ -115,6 +130,7 @@ contains
           write(*,*)'  - netcdf_output : ', netcdf_output
           write(*,*)'  - output freq   : ', output_freq
           write(*,*)'  - surf neumann  : ', surface_neumann
+          write(*,*)'  - coarse galerk : ', coarse_galerkin
           write(*,*)'  - E/W periodic  : ', east_west_perio
           write(*,*)'  - N/S periodic  : ', north_south_perio
           write(*,*)'  '
@@ -122,5 +138,31 @@ contains
     endif
 
   end subroutine read_nhnamelist
+
+  !----------------------------------------------------------------
+  function sigtop(dzwtop) result(sig)
+    ! surface factor of the top vertical coupling: 1 Dirichlet (q=0),
+    ! 0 Neumann (dq/dz=0), dzw/(dzw+beta) for the Robin condition
+    ! q + beta dq/dz = f (implicit free surface, beta = theta g dt^2)
+    real(kind=rp), intent(in) :: dzwtop
+    real(kind=rp) :: sig
+    if (surface_neumann) then
+       sig = 0._rp
+    else
+       sig = dzwtop / (dzwtop + robin_beta)
+    endif
+  end function sigtop
+
+  !----------------------------------------------------------------
+  function sfcf(j,i) result(f)
+    ! fine-grid column multiplier of the surface factor (1 if unset)
+    integer(kind=ip), intent(in) :: j,i
+    real(kind=rp) :: f
+    if (allocated(sfcfac)) then
+       f = sfcfac(j,i)
+    else
+       f = 1._rp
+    endif
+  end function sfcf
 
 end module mg_namelist
