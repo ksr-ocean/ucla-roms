@@ -1,0 +1,14 @@
+
+      ! ****************************************************************
+      ! user inputs: shape of the sponge at open edges (cpp key SPONGE).
+      ! The strength v_sponge [m2/s] is set in the input file.
+      ! Keep comments off the lines with real numbers: mpc can leave
+      ! a number that is followed by a comment in single precision.
+
+      integer,parameter :: sponge_width  = 15           ! interior points in the sponge layer
+      logical,parameter :: sponge_cosine = .false.      ! cosine ramp, otherwise linear
+      ! upper limit of dt*v_sponge*ramp*(pm**2+pn**2), 0: no limit
+      real,parameter :: sponge_max_courant = 0.
+
+      ! end user inputs
+      ! ****************************************************************
