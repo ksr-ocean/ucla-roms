@@ -32,6 +32,7 @@
      &           checkdims , itrc
       real    :: time_scale
       integer :: init_type
+      logical :: mask_vel
       integer, parameter :: init_run=1,  rst_run=2
 #ifdef EXACT_RESTART
      &                    , apprx_rst=3, exact_rst=4
@@ -300,7 +301,11 @@ c--#define VERBOSE
 
         ierr=0                                                       ! DevinD added to not trigger break later
       endif
+      mask_vel=.true.
 #ifdef EXACT_RESTART
+      ! Our own restart file has clean velocities on land, and those of
+      ! rivers must be kept.
+      if (forw_start == 1) mask_vel=.false.
       if (tindx == 1 .and. forw_start == 0) forw_start=ntstart
 #endif
 #ifdef VERBOSE
@@ -320,11 +325,13 @@ c--#define VERBOSE
       call exchange_xxx(zeta(:,:,1))
 
       call ncread(ncid,'ubar',ubar( 1:i1,j0:j1,1),start)
-      ubar(1:i1,j0:j1,1) = ubar(1:i1,j0:j1,1)*umask(1:i1,j0:j1)
+      if (mask_vel)
+     &  ubar(1:i1,j0:j1,1) = ubar(1:i1,j0:j1,1)*umask(1:i1,j0:j1)
       call exchange_xxx(ubar(:,:,1))
 
       call ncread(ncid,'vbar',vbar(i0:i1, 1:j1,1),start)
-      vbar(i0:i1,1:j1,1) = vbar(i0:i1,1:j1,1)*vmask(i0:i1,1:j1)
+      if (mask_vel)
+     &  vbar(i0:i1,1:j1,1) = vbar(i0:i1,1:j1,1)*vmask(i0:i1,1:j1)
       call exchange_xxx(vbar(:,:,1))
 
 ! Two sets of fast-time-averaged barotropic fluxes needed for exact
@@ -392,13 +399,15 @@ c--#define VERBOSE
 
       call ncread(ncid,vname(1,indxU), u(1:i1,j0:j1,:,tindx),start)
       do k=1,nz
-        u(1:i1,j0:j1,k,tindx) = u(1:i1,j0:j1,k,tindx)*umask(1:i1,j0:j1)
+        if (mask_vel)
+     &  u(1:i1,j0:j1,k,tindx) = u(1:i1,j0:j1,k,tindx)*umask(1:i1,j0:j1)
       enddo
       call exchange_xxx(u(:,:,:,tindx) )
 
       call ncread(ncid,vname(1,indxV), v(i0:i1, 1:j1,:,tindx),start)           ! v requires masking and
        do k=1,nz
-         v(i0:i1,1:j1,k,tindx) = v(i0:i1,1:j1,k,tindx)*vmask(i0:i1,1:j1)
+         if (mask_vel)
+     &   v(i0:i1,1:j1,k,tindx) = v(i0:i1,1:j1,k,tindx)*vmask(i0:i1,1:j1)
        enddo
       call exchange_xxx(v(:,:,:,tindx) )
 
