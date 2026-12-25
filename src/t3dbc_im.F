@@ -14,6 +14,8 @@
 
       implicit none
 
+#include "t3dbc.opt"
+
       ! import/export
       integer :: itrc
       real,dimension(GLOBAL_2D_ARRAY) :: grad
@@ -50,6 +52,7 @@
             enddo
             do j=1,ny
               cx=-dtfwd*u(1,j,k,nrhs)*pm(0,j)
+              if (t_obc_column) cx=-dtfwd*ubar(1,j,knew)*pm(0,j)
               cy=0.5*dtfwd*(v(0,j,k,nrhs)+v(0,j+1,k,nrhs))
      &                                               *pn(0,j)
               if (cx > 0.) then ! outward flow
@@ -103,6 +106,8 @@
             do j=1,ny
 
               cx=dtfwd*u(nx+1,j,k,nrhs)*pm(nx+1,j)
+              if (t_obc_column)
+     &          cx=dtfwd*ubar(nx+1,j,knew)*pm(nx+1,j)
               cy=0.5*dtfwd*(v(nx+1,j,k,nrhs)+v(nx+1,j+1,k,nrhs))
      &                                               *pn(nx+1,j)
               if (cx > 0.) then
@@ -154,6 +159,7 @@
             enddo
             do i=1,nx
               cx=-dtfwd*v(i,1,k,nrhs)*pn(i,0)
+              if (t_obc_column) cx=-dtfwd*vbar(i,1,knew)*pn(i,0)
               cy=0.5*dtfwd*(u(i,0,k,nrhs)+u(i+1,0,k,nrhs))
      &                                               *pm(i,0)
               if (cx > 0.) then
@@ -204,6 +210,8 @@
             enddo
             do i=1,nx
               cx=dtfwd*v(i,ny+1,k,nrhs)*pn(i,ny+1)
+              if (t_obc_column)
+     &          cx=dtfwd*vbar(i,ny+1,knew)*pn(i,ny+1)
               cy=0.5*dtfwd*(u(i,ny+1,k,nrhs)+u(i+1,ny+1,k,nrhs))
      &                                               *pm(i,ny+1)
               if (cx > 0.) then
