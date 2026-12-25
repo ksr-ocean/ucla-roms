@@ -112,40 +112,50 @@
       allocate( DU_half(GLOBAL_2D_ARRAY) ) ; DU_half=DU_avg1
       allocate( DV_half(GLOBAL_2D_ARRAY) ) ; DV_half=DV_avg1
 #ifdef OBC_M2FLATHER
-      ! radiating open faces: leak coefficient n/(theta c dt) per column
+      ! radiating open faces: leak coefficient n/(theta c dt) per column,
+      ! none where the point outside is land
       if (.not.allocated(obcrob_u)) allocate( obcrob_u(0:ny+1,0:nx+1) )
       if (.not.allocated(obcrob_v)) allocate( obcrob_v(0:ny+1,0:nx+1) )
       obcrob_u=0. ; obcrob_v=0.
       if (west_bnd.and.obc_west) then
         do j=1,ny
-          obcrob_u(j,1)=-1./(theta_fs*dt*sqrt(g*0.5*(h(0,j)+h(1,j))))
+          obcrob_u(j,1)=-umask(1,j)
+     &                     /(theta_fs*dt*sqrt(g*0.5*(h(0,j)+h(1,j))))
         enddo
       endif
       if (east_bnd.and.obc_east) then
         do j=1,ny
-          obcrob_u(j,nx+1)=1./(theta_fs*dt*sqrt(g*0.5*(h(nx,j)+h(nx+1,j))))
+          obcrob_u(j,nx+1)=umask(nx+1,j)
+     &                     /(theta_fs*dt*sqrt(g*0.5*(h(nx,j)+h(nx+1,j))))
         enddo
       endif
       if (south_bnd.and.obc_south) then
         do i=1,nx
-          obcrob_v(1,i)=-1./(theta_fs*dt*sqrt(g*0.5*(h(i,0)+h(i,1))))
+          obcrob_v(1,i)=-vmask(i,1)
+     &                     /(theta_fs*dt*sqrt(g*0.5*(h(i,0)+h(i,1))))
         enddo
       endif
       if (north_bnd.and.obc_north) then
         do i=1,nx
-          obcrob_v(ny+1,i)=1./(theta_fs*dt*sqrt(g*0.5*(h(i,ny)+h(i,ny+1))))
+          obcrob_v(ny+1,i)=vmask(i,ny+1)
+     &                     /(theta_fs*dt*sqrt(g*0.5*(h(i,ny)+h(i,ny+1))))
         enddo
       endif
       if (mynode==0 .and. (obc_west.or.obc_east.or.obc_south.or.obc_north))
      &  write(*,*) ' implicit_fs: open boundaries radiating (implicit Flather)'
 #else
-      ! clamped open boundaries: prescribed surface flux in the adjacent cells
+      ! clamped open boundaries: prescribed surface flux in the adjacent
+      ! cells, where the point outside is water
       if (.not.allocated(sfcfac)) allocate( sfcfac(0:ny+1,0:nx+1) )
       sfcfac=1.
-      if (west_bnd .and.obc_west ) sfcfac(:,1 )=0.
-      if (east_bnd .and.obc_east ) sfcfac(:,nx)=0.
-      if (south_bnd.and.obc_south) sfcfac(1 ,:)=0.
-      if (north_bnd.and.obc_north) sfcfac(ny,:)=0.
+      do j=1,ny
+        if (west_bnd.and.obc_west.and.umask(1,j)>0.5) sfcfac(j,1)=0.
+        if (east_bnd.and.obc_east.and.umask(nx+1,j)>0.5) sfcfac(j,nx)=0.
+      enddo
+      do i=1,nx
+        if (south_bnd.and.obc_south.and.vmask(i,1)>0.5) sfcfac(1,i)=0.
+        if (north_bnd.and.obc_north.and.vmask(i,ny+1)>0.5) sfcfac(ny,i)=0.
+      enddo
       if (mynode==0 .and. (obc_west.or.obc_east.or.obc_south.or.obc_north))
      &  write(*,*) ' implicit_fs: open boundaries clamped (zeta_ext, ubar_ext)'
 #endif
@@ -211,9 +221,11 @@
       endif
 #else
       ! clamped: prescribed surface flux in the adjacent cells and
-      ! ubar_ext*D at the boundary faces (u,v hold fluxes here)
+      ! ubar_ext*D at the boundary faces (u,v hold fluxes here); land
+      ! outside the edge is a wall
       if (west_bnd.and.obc_west) then
         do j=1,ny
+          if (umask(1,j)<0.5) cycle
           w(1,j,nz,nnew)=(zeta_west(j)-zeta(1,j,kstp))/(dt*pm(1,j)*pn(1,j))
      &                                        -vsrc(1,j)
         enddo
@@ -221,6 +233,7 @@
       endif
       if (east_bnd.and.obc_east) then
         do j=1,ny
+          if (umask(nx+1,j)<0.5) cycle
           w(nx,j,nz,nnew)=(zeta_east(j)-zeta(nx,j,kstp))
      &                                        /(dt*pm(nx,j)*pn(nx,j))
      &                                        -vsrc(nx,j)
@@ -229,6 +242,7 @@
       endif
       if (south_bnd.and.obc_south) then
         do i=1,nx
+          if (vmask(i,1)<0.5) cycle
           w(i,1,nz,nnew)=(zeta_south(i)-zeta(i,1,kstp))/(dt*pm(i,1)*pn(i,1))
      &                                        -vsrc(i,1)
         enddo
@@ -236,6 +250,7 @@
       endif
       if (north_bnd.and.obc_north) then
         do i=1,nx
+          if (vmask(i,ny+1)<0.5) cycle
           w(i,ny,nz,nnew)=(zeta_north(i)-zeta(i,ny,kstp))
      &                                        /(dt*pm(i,ny)*pn(i,ny))
      &                                        -vsrc(i,ny)
@@ -296,6 +311,7 @@
       if (east_bnd .and..not.obc_east ) DU_avg1(nx+1,:)=0.
       if (south_bnd.and..not.obc_south) DV_avg1(:,1)=0.
       if (north_bnd.and..not.obc_north) DV_avg1(:,ny+1)=0.
+      if (river_source) call river_transport_2d(DU_avg1,DV_avg1) ! also there
       call exchange_xxx(DU_avg1,DV_avg1)
       DU_avg2=th*DU_avg1+(1.-th)*Un ; DV_avg2=th*DV_avg1+(1.-th)*Vn
 
@@ -320,6 +336,7 @@
       if (south_bnd.and.obc_south) zeta(1:nx,0   ,knew)=zeta_south(1:nx)
       if (north_bnd.and.obc_north) zeta(1:nx,ny+1,knew)=zeta_north(1:nx)
 #endif
+      zeta(i0:i1,j0:j1,knew)=zeta(i0:i1,j0:j1,knew)*rmask(i0:i1,j0:j1)
       call exchange_xxx(zeta(:,:,knew))
       Zt_avg1=zeta(:,:,knew)
       call set_depth            ! new z_w, Hz (done by step2d otherwise)
@@ -334,6 +351,7 @@
       ! Replace the depth-mean of the provisional boundary-face flux by
       ! ubar_ext*D*dn (u faces, isu) or vbar_ext*D*dm (v faces), keeping
       ! the vertical profile; u,v(nnew) are in flux units (m^3/s) here.
+      ! Land and river faces keep theirs: the point outside may be land.
       implicit none
       integer, intent(in) :: ib,l0,l1
       real, dimension(0:), intent(in) :: ubext
@@ -342,6 +360,7 @@
       real :: Uf,D,tgt,dz
       do l=l0,l1
         if (isu) then
+          if (umask(ib,l)<0.5) cycle
           D=0.5*(h(ib,l)+h(ib-1,l)+zeta(ib,l,kstp)+zeta(ib-1,l,kstp))
           tgt=ubext(l)*D*dn_u(ib,l)
           Uf=0.
@@ -353,6 +372,7 @@
             u(ib,l,k,nnew)=u(ib,l,k,nnew)+(tgt-Uf)*dz/D
           enddo
         else
+          if (vmask(l,ib)<0.5) cycle
           D=0.5*(h(l,ib)+h(l,ib-1)+zeta(l,ib,kstp)+zeta(l,ib-1,kstp))
           tgt=ubext(l)*D*dm_v(l,ib)
           Uf=0.
