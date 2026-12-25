@@ -13,12 +13,14 @@
       use grid
       use tracers
       use uv_up5
+      use param, only: obc_west,obc_east,obc_south,obc_north
 
       implicit none
 
       private
 
 #include "advection.opt"
+#include "tracer_edges.opt"
 
       ! While it might appear that the c3/c4 coefficients aren't  actually 3rd and 4th order accurate, 
       ! they are consistent when the flux divergence is considered. 
@@ -288,6 +290,7 @@
         print *, 'advection scheme not implemented yet'
         stop
       end select
+      if (t_inflow_upwind) call t_inflow(Fx,Fy,k,itrc)
 
       end subroutine  t_hadv_pre !]
 !----------------------------------------------------------------
@@ -314,8 +317,46 @@
         print *, 'advection scheme not implemented yet'
         stop
       end select
+      if (t_inflow_upwind) call t_inflow(Fx,Fy,k,itrc)
 
       end subroutine  t_hadv_cor !]
+!----------------------------------------------------------------
+      subroutine t_inflow(Fx,Fy,k,itrc) ![
+
+      ! Water entering through an open edge carries the outside value
+
+      ! Import
+      integer, intent(in) :: k,itrc
+      real,dimension(GLOBAL_2D_ARRAY) :: Fx,Fy
+      ! local
+      integer :: i,j
+
+      if (west_bnd.and.obc_west) then
+        do j=1,ny
+          Fx(1,j)=Fx(1,j)+0.5*max(FlxU(1,j,k),0.)*umask(1,j)
+     &            *(t(0,j,k,nrhs,itrc)-t(1,j,k,nrhs,itrc))
+        enddo
+      endif
+      if (east_bnd.and.obc_east) then
+        do j=1,ny
+          Fx(nx+1,j)=Fx(nx+1,j)+0.5*min(FlxU(nx+1,j,k),0.)*umask(nx+1,j)
+     &            *(t(nx+1,j,k,nrhs,itrc)-t(nx,j,k,nrhs,itrc))
+        enddo
+      endif
+      if (south_bnd.and.obc_south) then
+        do i=1,nx
+          Fy(i,1)=Fy(i,1)+0.5*max(FlxV(i,1,k),0.)*vmask(i,1)
+     &            *(t(i,0,k,nrhs,itrc)-t(i,1,k,nrhs,itrc))
+        enddo
+      endif
+      if (north_bnd.and.obc_north) then
+        do i=1,nx
+          Fy(i,ny+1)=Fy(i,ny+1)+0.5*min(FlxV(i,ny+1,k),0.)*vmask(i,ny+1)
+     &            *(t(i,ny+1,k,nrhs,itrc)-t(i,ny,k,nrhs,itrc))
+        enddo
+      endif
+
+      end subroutine t_inflow !]
 !----------------------------------------------------------------
       subroutine t_vadv_pre(Fz,j,itrc) ![
 !DIR$ ATTRIBUTES FORCEINLINE :: t_vadv_pre
@@ -939,6 +980,7 @@
       do j=1,ny
         do i=0,nx+1
           wrk1(i,j)=Fx(i+1,j)-Fx(i,j)
+          if (t_land_curv) wrk1(i,j)=wrk1(i,j)*umask(i,j)*umask(i+1,j)
         enddo
       enddo
       do j=1,ny
@@ -967,6 +1009,7 @@
       do j=0,ny+1
         do i=1,nx
           wrk1(i,j)=Fy(i,j+1)-Fy(i,j)
+          if (t_land_curv) wrk1(i,j)=wrk1(i,j)*vmask(i,j)*vmask(i,j+1)
         enddo
       enddo
       do j=1,ny+1

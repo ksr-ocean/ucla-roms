@@ -16,12 +16,14 @@
       use grid
       use ocean_vars
       use tracers
+      use roms_mpi
 
       implicit none
 
       private
 
 #include "river_frc.opt"
+#include "river_volume.opt"
 
       ! Variables used for equation system calculations
       real,public,allocatable,dimension(:,:) :: riv_uflx
@@ -54,6 +56,8 @@
       public init_river_frc
       public river_tfluxes
       public river_peak_flow
+      public river_transport_2d
+      public river_transport_3d
 
       contains
 
@@ -151,7 +155,7 @@
             call ncread(ncid, "river_fraction", rfrc(i0:i1,j0:j1))
             ierr = nf90_close(ncid)
 !     Check for non-integer values
-            ridx(i0:i1, j0:j1) = int(ridx_real(i0:i1, j0:j1))
+            ridx(i0:i1, j0:j1) = nint(ridx_real(i0:i1, j0:j1))
             if (any(abs(ridx_real(i0:i1,j0:j1) - ridx(i0:i1,j0:j1)) > 1.0e-6)) then
                write(*,*) 'ERROR: river_index contains non-integers!'
                stop
@@ -183,9 +187,20 @@
                end where
             end if ! found in grid file
          end if                 ! Separate variables found in forcing file
+
+         ! A river cell in the last row of a tile can flow into the next
+         ! tile, which has to know about it
+         ridx_real(i0:i1,j0:j1) = ridx(i0:i1,j0:j1)
+# ifdef EXCHANGE
+         call exchange_xxx(rfrc,ridx_real)
+# endif
+         ridx = nint(ridx_real)
       endif !analytical
 
       call calc_river_flux                                           ! compute uflx,vflx from rflx
+# ifdef EXCHANGE
+      call exchange_xxx(riv_uflx,riv_vflx)
+# endif
 
       init_riv_done = .true.
 
@@ -230,6 +245,73 @@
       enddo
 
       end subroutine calc_river_flux  !]
+! ----------------------------------------------------------------------
+      subroutine river_transport_2d(DU,DV)  ![
+      ! Volume [m3/s] through the river faces during the fast steps. From
+      ! the extrapolated ubar,vbar it would lag a varying river, and start
+      ! from zero with an initial file without river velocities.
+      implicit none
+
+      ! Import/export
+      real,dimension(GLOBAL_2D_ARRAY),intent(inout) :: DU,DV
+
+      ! local
+      integer :: i,j,ir
+
+      if (.not.river_exact_vol) return
+      do j=0,ny+1
+        do i=0,nx+1
+          if (abs(riv_uflx(i,j)).gt.1e-3) then
+            ir = nint(riv_uflx(i,j)/10)
+            DU(i,j) = riv_vol(ir)*(riv_uflx(i,j)-10*ir)
+          endif
+          if (abs(riv_vflx(i,j)).gt.1e-3) then
+            ir = nint(riv_vflx(i,j)/10)
+            DV(i,j) = riv_vol(ir)*(riv_vflx(i,j)-10*ir)
+          endif
+        enddo
+      enddo
+
+      end subroutine river_transport_2d  !]
+! ----------------------------------------------------------------------
+      subroutine river_transport_3d  ![
+      ! Volume [m3/s] through the river faces in the predictor, spread
+      ! over the column as the river's heat and salt in river_tfluxes
+      implicit none
+
+      ! local
+      integer :: i,j,k,ir
+      real    :: dep,vel
+
+      if (.not.river_exact_vol) return
+      do j=j0,j1
+        do i=1,i1
+          if (abs(riv_uflx(i,j)).gt.1e-3) then
+            dep = 0.5*( z_w(i-1,j,nz)-z_w(i-1,j,0)
+     &                 +z_w(i  ,j,nz)-z_w(i  ,j,0) )
+            ir  = nint(riv_uflx(i,j)/10)
+            vel = riv_vol(ir)*(riv_uflx(i,j)-10*ir)/dep
+            do k=1,nz
+              FlxU(i,j,k) = 0.5*(Hz(i-1,j,k)+Hz(i,j,k))*vel
+            enddo
+          endif
+        enddo
+      enddo
+      do j=1,j1
+        do i=i0,i1
+          if (abs(riv_vflx(i,j)).gt.1e-3) then
+            dep = 0.5*( z_w(i,j-1,nz)-z_w(i,j-1,0)
+     &                 +z_w(i,j  ,nz)-z_w(i,j  ,0) )
+            ir  = nint(riv_vflx(i,j)/10)
+            vel = riv_vol(ir)*(riv_vflx(i,j)-10*ir)/dep
+            do k=1,nz
+              FlxV(i,j,k) = 0.5*(Hz(i,j-1,k)+Hz(i,j,k))*vel
+            enddo
+          endif
+        enddo
+      enddo
+
+      end subroutine river_transport_3d  !]
 ! ----------------------------------------------------------------------
       subroutine river_tfluxes(Fx,Fy,k,itrc)  ![
 !DIR$ ATTRIBUTES FORCEINLINE :: river_tfluxes
