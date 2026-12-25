@@ -7,6 +7,7 @@
 ! surface. This computation is done solely for diagnostic/output
 ! purposes and does not have any feedback onto the model.
 ! Unlike omega, absolute vertical velocity is defined at RHO-points.
+! Called at the end of a step, where nnew is the time of the output.
 
 ! When computing the release of potential energy, it is recommended
 ! to separately multiply the omega, and uzx, vzy terms with the density
@@ -72,13 +73,13 @@
         do k=1,n
           do i=i0,i1
             wvlc(i,j,k) = wvlc(i,j,k)
-     &         + 0.25*u(i  ,j,k,nstp)*(z_r(i,j,k)-z_r(i-1,j,k))
+     &         + 0.25*u(i  ,j,k,nnew)*(z_r(i,j,k)-z_r(i-1,j,k))
      &                                 *(pm(i,j)+pm(i-1,j))
-     &         + 0.25*u(i+1,j,k,nstp)*(z_r(i+1,j,k)-z_r(i,j,k))
+     &         + 0.25*u(i+1,j,k,nnew)*(z_r(i+1,j,k)-z_r(i,j,k))
      &                                 *(pm(i,j)+pm(i+1,j))
-     &         + 0.25*v(i,j  ,k,nstp)*(z_r(i,j,k)-z_r(i,j-1,k))
+     &         + 0.25*v(i,j  ,k,nnew)*(z_r(i,j,k)-z_r(i,j-1,k))
      &                                  *(pn(i,j)+pn(i,j-1))
-     &         + 0.25*v(i,j+1,k,nstp)*(z_r(i,j+1,k)-z_r(i,j,k))
+     &         + 0.25*v(i,j+1,k,nnew)*(z_r(i,j+1,k)-z_r(i,j,k))
      &                                  *(pn(i,j)+pn(i,j+1))
            enddo
          enddo
@@ -89,7 +90,7 @@
       do k=1,nz  ! WASTED COMPUTING TO OVERWRITE SOMETHING USE IF ELSE RATHER
         do j=j0,j1
           do i=i0,i1
-            Wvlc(i,j,k) = w(i,j,k,nstp)
+            Wvlc(i,j,k) = w(i,j,k,nnew)
           enddo
         enddo
       enddo
