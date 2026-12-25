@@ -162,7 +162,7 @@
             local_minloc(2) = mynode
 
             ! Find global minimum and rank where the minimum occurs
-            call MPI_Reduce( local_minloc, global_minloc, 2, mpi_2double_precision,
+            call MPI_Reduce( local_minloc, global_minloc, 1, mpi_2double_precision,
      &      mpi_minloc, 0, ocean_grid_comm, ierr)
 
             ! Broadcast rank where minimum occurs to all processes
