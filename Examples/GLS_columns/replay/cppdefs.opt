@@ -1,0 +1,16 @@
+/* Keys for the replay test: only what the k-epsilon scheme sees */
+
+# define ANA_GRID
+# define ANA_INITIAL
+# define ANA_SURFLUX
+# define SOLVE3D
+# define UV_ADV
+# define UV_COR
+# define NONLIN_EOS
+# define SPLIT_EOS
+# define SALINITY
+# define UV_VIS2
+# define TS_DIF2
+# define MASKING
+
+#include "set_global_definitions.h"

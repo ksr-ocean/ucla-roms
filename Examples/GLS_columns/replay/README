@@ -1,0 +1,12 @@
+Test of the k-epsilon scheme (src/gls_mixing.F) alone.
+
+main.F replaces the main program. It reads all fields that enter one call
+for one subdomain, calls gls_columns of the unchanged module once and
+writes tke, gls, Akv and Akt. replay.py runs it on a set of stored calls
+and compares with the stored results; limit 1e-12 relative at each point.
+
+1) set N in param.opt to the number of levels of the stored calls
+2) make
+3) ./replay.py CAPTURE ./roms CASE ...
+
+File layout: see main.F (input) and replay.py (results).
