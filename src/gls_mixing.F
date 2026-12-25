@@ -145,6 +145,8 @@
       public :: get_init_gls
       public :: def_rst_gls
       public :: wrt_rst_gls
+      public :: def_his_gls
+      public :: wrt_his_gls
 
       contains
 
@@ -668,8 +670,9 @@
       subroutine def_w(ncid,name,long_name,units,prec)  ![
       ! Define one variable at w-points
       implicit none
-      integer,intent(in)          :: ncid,prec
+      integer,intent(in)          :: ncid
       character(len=*),intent(in) :: name,long_name,units
+      integer,intent(in),optional :: prec      ! default as in nccreate
       ! local
       integer :: varid,ierr
 
@@ -693,5 +696,46 @@
       call ncwrite(ncid,'Akt',Akt(i0:i1,j0:j1,:),start)
 
       end subroutine wrt_rst_gls  !]
+! ----------------------------------------------------------------------
+      subroutine def_his_gls(ncid)  ![
+      ! Define the variables of the history file
+      implicit none
+      integer,intent(in) :: ncid
+
+      if (wrt_tke) call def_w(ncid,'tke','turbulent kinetic energy',
+     &                                   'meter2 second-2')
+      if (wrt_gls) call def_w(ncid,'gls','dissipation rate of tke',
+     &                                   'meter2 second-3')
+      if (wrt_Lscale) call def_w(ncid,'Lscale',
+     &                      'turbulent length scale','meter')
+
+      end subroutine def_his_gls  !]
+! ----------------------------------------------------------------------
+      subroutine wrt_his_gls(ncid,start)  ![
+      implicit none
+      integer,intent(in)              :: ncid
+      integer,dimension(:),intent(in) :: start
+      ! local
+      integer :: k
+      real,dimension(:,:,:),allocatable :: Lscale
+
+      if (wrt_tke) call ncwrite(ncid,'tke',tke(i0:i1,j0:j1,:),start)
+      if (wrt_gls) call ncwrite(ncid,'gls',gls(i0:i1,j0:j1,:),start)
+      if (wrt_Lscale) then
+        allocate( Lscale(i0:i1,j0:j1,0:nz) )
+        Lscale(:,:,0 )=0.
+        Lscale(:,:,nz)=0.
+        do k=1,nz-1
+          Lscale(:,:,k)=cm0**3*tke(i0:i1,j0:j1,k)**1.5
+     &                        /max(gls(i0:i1,j0:j1,k),eps_min)
+# ifdef MASKING
+     &                        *rmask(i0:i1,j0:j1)
+# endif
+        enddo
+        call ncwrite(ncid,'Lscale',Lscale,start)
+        deallocate( Lscale )
+      endif
+
+      end subroutine wrt_his_gls  !]
 ! ----------------------------------------------------------------------
       end module gls_mixing
