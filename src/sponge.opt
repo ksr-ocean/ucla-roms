@@ -9,6 +9,14 @@
       logical,parameter :: sponge_cosine = .false.      ! cosine ramp, otherwise linear
       ! upper limit of dt*v_sponge*ramp*(pm**2+pn**2), 0: no limit
       real,parameter :: sponge_max_courant = 0.
+      ! Mix the departures of T and S from the climatology of clm_nudge
+      ! (do_clm_nudge must be on) instead of T and S themselves, so that
+      ! the sponge does not wear down the fronts of the climatology.
+      logical,parameter :: sponge_anomaly = .false.
+      ! With sponge_anomaly: leave out the part of the gradient that a
+      ! face shares with its two neighbours. Smooth departures stay,
+      ! grid-scale ones are mixed.
+      logical,parameter :: sponge_limit_anomaly = .false.
 
       ! end user inputs
       ! ****************************************************************

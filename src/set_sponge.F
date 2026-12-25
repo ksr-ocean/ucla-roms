@@ -13,6 +13,7 @@
       use mixing
       use scalars
       use grid, only: pm,pn
+      use clm_nudge, only: do_clm_nudge,sponge_dif
 
       implicit none
 
@@ -21,6 +22,11 @@
       integer :: i,j,isp,dist
       real :: courant
       real,dimension(:,:),allocatable  :: mult
+
+      if (sponge_anomaly.and..not.(do_clm_nudge.and.bry_sponge))
+     &  error stop 'sponge_anomaly needs do_clm_nudge and SPONGE'
+      if (sponge_limit_anomaly.and..not.sponge_anomaly)
+     &  error stop 'sponge_limit_anomaly needs sponge_anomaly'
 
       if (.not.bry_sponge) return
 
@@ -58,10 +64,18 @@
           visc2_r(i,j)=visc2_r(i,j)+v_sponge*mult(i,j)
 # endif
 # ifdef TS_DIF2
-          diff2(i,j,:)=diff2(i,j,:)+v_sponge*mult(i,j)
+          if (sponge_anomaly) then      ! T and S are mixed in clm_nudge
+            diff2(i,j,isalt+1:)=diff2(i,j,isalt+1:)+v_sponge*mult(i,j)
+          else
+            diff2(i,j,:)=diff2(i,j,:)+v_sponge*mult(i,j)
+          endif
 # endif
         enddo
       enddo
+      if (sponge_anomaly) then
+        allocate(sponge_dif(1-bf:nx+bf,1-bf:ny+bf))
+        sponge_dif=v_sponge*mult
+      endif
       deallocate(mult)
 
 # ifdef UV_VIS2
