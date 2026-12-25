@@ -196,16 +196,13 @@
           do j=j0,j1
             do i=i0,i1
 # ifdef EXTRAP_BAR_FLUXES
-! PAC23 verified setting with theoretical alpha_max=1.0877.
-! the number 0.1024390... is the ratio of delta/gamma=0.21/2.05
-! this should match the simlarly-labelled setting of NOW MID BAK
-! in set_depth.F.   All the other settings are to be considered
-! as experimental.
+! Combined with the extrapolation in set_depth.F; the numbers are
+! set together in coupling.F, the choice is in fast_coupling.opt.
 
               DU_avg_bak(i,j)=DU_avg1(i,j)
-     &                       -0.1024390243902439D0*DU_avg2(i,j)
+     &                       -bar_dif*DU_avg2(i,j)
               DV_avg_bak(i,j)=DV_avg1(i,j)
-     &                       -0.1024390243902439D0*DV_avg2(i,j)
+     &                       -bar_dif*DV_avg2(i,j)
 
 
 # endif
