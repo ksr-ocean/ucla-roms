@@ -1,0 +1,17 @@
+      ! ****************************************************************
+      ! User inputs
+
+      ! Land in the non-hydrostatic (NHMG) vertical momentum equation.
+      ! .true.  : no pressure force, no momentum flux and no velocity on
+      !           land faces, and the level slope next to land is taken
+      !           from the water side.
+      ! .false. : former formula. Land cells hold zeta=0, so water at
+      !           any other level feels a false force and flows.
+#ifdef MASKING
+      logical,public,parameter :: nh_land_closed = .true.
+#else
+      logical,public,parameter :: nh_land_closed = .false.   ! no land
+#endif
+
+      ! End of user inputs
+      ! ****************************************************************

@@ -1606,6 +1606,20 @@
       if (east_bnd)  cu2(nx+1,:,:) = 0.
       if (south_bnd) cv2(:,1   ,:) = 0.
       if (north_bnd) cv2(:,ny+1,:) = 0.
+      if (nh_land_closed) then           ! nor on land faces
+        do k=1,nz
+          do j=0,ny
+            do i=1,nx+1
+              cu2(i,j,k) = cu2(i,j,k)*umask(i,j)
+            enddo
+          enddo
+          do j=1,ny+1
+            do i=0,nx
+              cv2(i,j,k) = cv2(i,j,k)*vmask(i,j)
+            enddo
+          enddo
+        enddo
+      endif
 
       !-- 4. rw += adv_c2(tilt): horizontal (level-averaged fluxes,
       !      half flux in the surface half-cell) and vertical (total

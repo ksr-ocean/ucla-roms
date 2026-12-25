@@ -13,6 +13,10 @@
       use wec_frc
       use surf_flux ! bulk_frc-> only: sustr_r, svstr_r, stflx, srflx
       use grid      ! flux_frc-> only: sustr, svstr, stflx, srflx
+# ifdef BULK_FRC
+      use bulk_frc, only: tair
+# endif
+      use tracers, only: t
       use mixing
       use ocean_vars
       use scalars
@@ -90,9 +94,20 @@ c-#  define beta  Bo
 # endif
       do j=0,ny+1
         do i=0,nx+1
-          Bo(i,j)=g*( Bosol(i,j)*(stflx(i,j,itemp)-srflx(i,j))
-     &                              -bo(i,j)*stflx(i,j,isalt)
-     &                                                        )
+          kpp_tflx(i,j)=stflx(i,j,itemp)-srflx(i,j)
+          kpp_sflx(i,j)=stflx(i,j,isalt)
+          if (kpp_fresh_water) then
+! Fresh water enters as volume, so with water of temperature Tw the top
+! cell obeys Hz*dS/dt=-S*swflx and Hz*dT/dt=(Tw-T)*swflx. step3d_t sets
+! Tw=tair for bulk forcing; otherwise the water is meant to have the
+! surface temperature, which leaves no heat term.
+            kpp_sflx(i,j)=kpp_sflx(i,j)-swflx(i,j)*t(i,j,nz,nstp,isalt)
+# ifdef BULK_FRC
+            kpp_tflx(i,j)=kpp_tflx(i,j)
+     &                +swflx(i,j)*(tair(i,j)-t(i,j,nz,nstp,itemp))
+# endif
+          endif
+          Bo(i,j)=g*( Bosol(i,j)*kpp_tflx(i,j)-Bo(i,j)*kpp_sflx(i,j) )
           Bosol(i,j)=g*Bosol(i,j)*srflx(i,j)
 #  undef beta
 #  undef alpha

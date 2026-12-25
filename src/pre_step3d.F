@@ -386,6 +386,26 @@
       call u3dbc(wrk1)
       call v3dbc(wrk1)
 
+# ifdef NHMG
+      ! No provisional velocity on land faces or in land columns: the
+      ! projection would turn it into a current in the water nearby.
+      if (nh_land_closed) then
+        do k=1,nz
+          do j=1,ny+1
+            do i=1,nx+1
+              u(i,j,k,nnew)=u(i,j,k,nnew)*umask(i,j)
+              v(i,j,k,nnew)=v(i,j,k,nnew)*vmask(i,j)
+            enddo
+          enddo
+          do j=1,ny
+            do i=1,nx
+              w(i,j,k,nnew)=w(i,j,k,nnew)*rmask(i,j)
+            enddo
+          enddo
+        enddo
+      endif
+# endif
+
 ! WARNING: Preliminary time step for 3D momentum equitions is not
 ! complete after this moment: the computed fields u,v(i,j,k,nnew)
 ! have wrong vertical integrals, which will be corrected later

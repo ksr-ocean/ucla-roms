@@ -1,0 +1,12 @@
+      ! ****************************************************************
+      ! User inputs
+
+      ! Rain and evaporation in the surface forcing of KPP.
+      ! .true.  : KPP feels the salt and heat change which the water
+      !           flux (swflx) makes in the top cell.
+      ! .false. : former formula, only the direct fluxes (stflx). Heavy
+      !           rain in light wind is then mixed too deep.
+      logical,parameter :: kpp_fresh_water = .true.
+
+      ! End of user inputs
+      ! ****************************************************************

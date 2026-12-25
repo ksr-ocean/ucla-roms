@@ -6,6 +6,8 @@
       use dimensions
       implicit none
 
+#include "kpp_fresh_water.opt"
+
 ! This is include file "mixing"
 !------ --- ----------------------
 #ifdef UV_VIS2
@@ -36,6 +38,10 @@
       real,allocatable,dimension(:,:) :: hbbl
       real,allocatable,dimension(:,:,:) :: swr_frac
       real,allocatable,dimension(:,:,:) :: ghat
+! kpp_tflx,kpp_sflx  surface fluxes of heat (without short-wave) and
+!                    salt which KPP feels, set in lmd_kpp
+      real,allocatable,dimension(:,:) :: kpp_tflx
+      real,allocatable,dimension(:,:) :: kpp_sflx
 
       integer :: sponge_size  ! number of grid point of sponge layer
 
@@ -90,6 +96,10 @@
 # ifdef LMD_BKPP
       allocate( hbbl(GLOBAL_2D_ARRAY) ); hbbl=0.
 # endif /* LMD_BKPP */
+# if defined LMD_KPP || defined LMD_BKPP
+      allocate( kpp_tflx(GLOBAL_2D_ARRAY) ); kpp_tflx=0.
+      allocate( kpp_sflx(GLOBAL_2D_ARRAY) ); kpp_sflx=0.
+# endif
 #endif /* SOLVE3D */
 
 #ifdef UV_VIS2
