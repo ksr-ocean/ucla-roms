@@ -859,7 +859,7 @@ c**               cff=1./(z_r(i,j,k+1)-z_r(i,j,k))
                 cff=srflx(i,j)*swr_frac(i,j,k)
 
 #  if defined LMD_KPP && defined LMD_NONLOCAL
-     &                 -ghat(i,j,k)*(stflx(i,j,itemp)-srflx(i,j))
+     &                 -ghat(i,j,k)*kpp_tflx(i,j)
 #  endif
                 t(i,j,k+1,nnew,itemp)=t(i,j,k+1,nnew,itemp) -dt*cff
                 t(i,j,k  ,nnew,itemp)=t(i,j,k  ,nnew,itemp) +dt*cff
@@ -884,7 +884,7 @@ c??         enddo
           elseif (itrc == isalt) then
             do k=nz-1,1,-1
               do i=1,nx
-                cff=-dt*ghat(i,j,k)*stflx(i,j,isalt)
+                cff=-dt*ghat(i,j,k)*kpp_sflx(i,j)
                 t(i,j,k+1,nnew,isalt)=t(i,j,k+1,nnew,isalt) -cff
                 t(i,j,k  ,nnew,isalt)=t(i,j,k  ,nnew,isalt) +cff
               enddo
