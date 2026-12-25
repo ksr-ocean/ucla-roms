@@ -76,8 +76,10 @@
 
         call set_pipe_vert_prf                             ! set pipe vertical profiles
 
-        do j = 1,ny                                        ! calculate fluxes with time interpolated volumes and conc.:
-          do i = 1,nx
+        ! calculate fluxes with time interpolated volumes and conc., also
+        ! one row into the next tiles: step2d computes zeta there
+        do j = 0,ny+1
+          do i = 0,nx+1
             if (pipe_idx(i,j) > 0.) then
               pipe_flx(i,j)=pipe_fraction(i,j)*pipe_vol( pipe_idx(i,j) )
             endif
@@ -120,8 +122,11 @@
      &      call handle_ierr(ierr,'init_pipe_frc:: pipe not in file!')
 
         ! Separate pipe_idx & pipe_fraction:
-        do j = 1,ny
-          do i = 1,nx
+# ifdef EXCHANGE
+        call exchange_xxx(pipe_fraction)
+# endif
+        do j = 0,ny+1
+          do i = 0,nx+1
             ! read in value = pidx + pipe_fraction = pipe_idx(i,j) + pipe_fraction(i,j)
             pipe_idx(i,j)=floor(pipe_fraction(i,j)-1e-5)
             pipe_fraction(i,j)=pipe_fraction(i,j)-pipe_idx(i,j)
