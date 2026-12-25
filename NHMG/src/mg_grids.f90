@@ -164,6 +164,7 @@ contains
 
     ! Calculate the number of levels of the multigrid solver method
     call find_grid_levels(npxg, npyg, nxl, nyl, nzl)
+    call check_grid_levels(npxg, npyg, nxl, nyl, nzl)
 
     ! Allocate the memory for the nlevs grids
     allocate(grid(nlevs))
@@ -533,6 +534,57 @@ contains
     nlevs = min(nl1,nl2) ! The number of grid levels in the MG.
 
   end subroutine find_grid_levels
+
+  !----------------------------------------
+  subroutine check_grid_levels(npxg, npyg, nxl, nyl, nzl)
+    ! Every level halves the one before, and a gather joins pairs of
+    ! processes. Without a partner a process leaves a part of the coarse
+    ! grid unset: stop. An odd number of layers leaves out the top one:
+    ! the solver converges slowly and may end above solver_prec: warn.
+    integer(kind=ip), intent(in) :: npxg, npyg, nxl, nyl, nzl
+    integer(kind=ip) :: lev, nx, ny, nz, npx, npy
+    integer :: ierr
+    logical :: odd_nz
+
+    nx = nxl ; ny = nyl ; nz = nzl
+    npx = npxg ; npy = npyg
+    odd_nz = .false.
+
+    do lev = 2, nlevs
+       if (mod(nx,2)/=0 .or. mod(ny,2)/=0) then
+          write(*,'(A,I0,A,I0,A,I0,A,I0,A,I0,A)') ' ### ERROR: NHMG: process ',myrank, &
+               ' has ',nx,' x ',ny,' cells on level ',lev-1,' of ',nlevs,', the number must be even.'
+          call stop_layout()
+       endif
+       if (mod(nz,2)/=0) odd_nz = .true.
+       nx = nx/2 ; ny = ny/2 ; nz = nz/2
+       if ((min(nx,ny)<nsmall).and.(npx*npy>1)) then ! as in define_grid_dims
+          if ((npx>1.and.mod(npx,2)/=0).or.(npy>1.and.mod(npy,2)/=0)) then
+             if (myrank==0) write(*,'(A,I0,A,I0,A,I0,A)') ' ### ERROR: NHMG: level ',lev, &
+                  ' joins pairs of processes, but there are ',npx,' x ',npy,'.'
+             call stop_layout()
+          endif
+          if (npx>1) then
+             npx = npx/2 ; nx = nx*2
+          endif
+          if (npy>1) then
+             npy = npy/2 ; ny = ny*2
+          endif
+       endif
+    enddo
+
+    if (odd_nz.and.myrank==0) then
+       write(*,'(A,I0,A,I0,A)') ' WARNING: NHMG: ',nzl,' layers cannot be halved ',nlevs-1,' times. The pressure'
+       write(*,'(A)') '   solver converges slowly and may stop above solver_prec. Better: 32, 48, 64, 96, 128.'
+    endif
+
+  contains
+    subroutine stop_layout()
+      write(*,'(A)') '   Choose other NP_XI, NP_ETA: powers of two, with cells per process that can be halved.'
+      flush(6)
+      call MPI_Abort(MPI_COMM_WORLD,1,ierr)
+    end subroutine stop_layout
+  end subroutine check_grid_levels
 
   !----------------------------------------
   subroutine define_grid_dims()

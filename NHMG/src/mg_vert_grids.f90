@@ -79,40 +79,44 @@ contains
              zyc => grid(lev)%zydx
           endif
 
+          ! With an odd number of layers the top one has no partner and is
+          ! left out, as in fine2coarse and coarse2fine
+          nzf = 2*nzc
+
           ! Call fine2coarse
           dzc(1:nzc,1:nyc,1:nxc) = 2._rp * eighth * ( &
-               dzf(1:nzf  :2,1:nyf  :2,1:nxf  :2) +   &
-               dzf(1:nzf  :2,2:nyf+1:2,1:nxf  :2) +   &
-               dzf(1:nzf  :2,1:nyf  :2,2:nxf+1:2) +   &
-               dzf(1:nzf  :2,2:nyf+1:2,2:nxf+1:2) +   &
-               dzf(2:nzf+1:2,1:nyf  :2,1:nxf  :2) +   &
-               dzf(2:nzf+1:2,2:nyf+1:2,1:nxf  :2) +   &
-               dzf(2:nzf+1:2,1:nyf  :2,2:nxf+1:2) +   &
-               dzf(2:nzf+1:2,2:nyf+1:2,2:nxf+1:2) )
+               dzf(1:nzf-1:2,1:nyf  :2,1:nxf  :2) +   &
+               dzf(1:nzf-1:2,2:nyf+1:2,1:nxf  :2) +   &
+               dzf(1:nzf-1:2,1:nyf  :2,2:nxf+1:2) +   &
+               dzf(1:nzf-1:2,2:nyf+1:2,2:nxf+1:2) +   &
+               dzf(2:nzf  :2,1:nyf  :2,1:nxf  :2) +   &
+               dzf(2:nzf  :2,2:nyf+1:2,1:nxf  :2) +   &
+               dzf(2:nzf  :2,1:nyf  :2,2:nxf+1:2) +   &
+               dzf(2:nzf  :2,2:nyf+1:2,2:nxf+1:2) )
 
           ! Call fine2coarse
           ! zxdy = z_x*dy: slope is scale-invariant, dy doubles per level,
           ! so coarsen with the same factor 2 as dz (and dx,dy)
           zxc(1:nzc,1:nyc,1:nxc) = 2._rp * eighth * ( &
-               zxf(1:nzf  :2,1:nyf  :2,1:nxf  :2) + &
-               zxf(1:nzf  :2,2:nyf+1:2,1:nxf  :2) + &
-               zxf(1:nzf  :2,1:nyf  :2,2:nxf+1:2) + &
-               zxf(1:nzf  :2,2:nyf+1:2,2:nxf+1:2) + &
-               zxf(2:nzf+1:2,1:nyf  :2,1:nxf  :2) + &
-               zxf(2:nzf+1:2,2:nyf+1:2,1:nxf  :2) + &
-               zxf(2:nzf+1:2,1:nyf  :2,2:nxf+1:2) + &
-               zxf(2:nzf+1:2,2:nyf+1:2,2:nxf+1:2) )
+               zxf(1:nzf-1:2,1:nyf  :2,1:nxf  :2) + &
+               zxf(1:nzf-1:2,2:nyf+1:2,1:nxf  :2) + &
+               zxf(1:nzf-1:2,1:nyf  :2,2:nxf+1:2) + &
+               zxf(1:nzf-1:2,2:nyf+1:2,2:nxf+1:2) + &
+               zxf(2:nzf  :2,1:nyf  :2,1:nxf  :2) + &
+               zxf(2:nzf  :2,2:nyf+1:2,1:nxf  :2) + &
+               zxf(2:nzf  :2,1:nyf  :2,2:nxf+1:2) + &
+               zxf(2:nzf  :2,2:nyf+1:2,2:nxf+1:2) )
 
           ! Call fine2coarse
           zyc(1:nzc,1:nyc,1:nxc) = 2._rp * eighth * ( &
-               zyf(1:nzf  :2,1:nyf  :2,1:nxf  :2) + &
-               zyf(1:nzf  :2,2:nyf+1:2,1:nxf  :2) + &
-               zyf(1:nzf  :2,1:nyf  :2,2:nxf+1:2) + &
-               zyf(1:nzf  :2,2:nyf+1:2,2:nxf+1:2) + &
-               zyf(2:nzf+1:2,1:nyf  :2,1:nxf  :2) + &
-               zyf(2:nzf+1:2,2:nyf+1:2,1:nxf  :2) + &
-               zyf(2:nzf+1:2,1:nyf  :2,2:nxf+1:2) + &
-               zyf(2:nzf+1:2,2:nyf+1:2,2:nxf+1:2) )
+               zyf(1:nzf-1:2,1:nyf  :2,1:nxf  :2) + &
+               zyf(1:nzf-1:2,2:nyf+1:2,1:nxf  :2) + &
+               zyf(1:nzf-1:2,1:nyf  :2,2:nxf+1:2) + &
+               zyf(1:nzf-1:2,2:nyf+1:2,2:nxf+1:2) + &
+               zyf(2:nzf  :2,1:nyf  :2,1:nxf  :2) + &
+               zyf(2:nzf  :2,2:nyf+1:2,1:nxf  :2) + &
+               zyf(2:nzf  :2,1:nyf  :2,2:nxf+1:2) + &
+               zyf(2:nzf  :2,2:nyf+1:2,2:nxf+1:2) )
 
           if (grid(lev)%gather == 1) then
              call gather(lev,dzc,grid(lev)%dz)
