@@ -114,6 +114,7 @@ KRNSRC = 		param.F dimensions.F	ocean_vars.F tracers.F\
 	set_weights.F	init_scalars.F	init_arrays.F\
 	setup_grid1.F	setup_grid2.F\
 	set_sponge.F   obc_tune.F roms_read_write.F extract_data.F \
+	clm_nudge.F\
 \
 	prsgrd.F	pre_step3d.F	step3d_uv1.F	step3d_uv2.F\
 	step3d_t_ISO.F	set_depth.F	omega.F         advection.F\

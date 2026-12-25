@@ -111,6 +111,7 @@
       use cdr_frc
       use energy_budget
       use tri_solvers
+      use clm_nudge
 # if defined(BIOLOGY_BEC2) || defined(MARBL)
       use bec2_params
       use bgc_io
@@ -214,6 +215,7 @@ CR      write(*,*)  ' -2' MYID
       endif
 
       call set_sponge
+      if (do_clm_nudge) call init_clm_nudge
 
       call init_diagnostics
       if (do_extract) call do_extract_data
@@ -273,6 +275,7 @@ CR      write(*,*)  ' -2' MYID
       use bgc_io
       use tides
       use mixing
+      use clm_nudge
 
       implicit none
 
@@ -389,6 +392,7 @@ CR      write(*,*)  ' -2' MYID
 # if defined TS_DIF2 || defined TS_DIF4
       call t3dmix
 # endif
+      if (do_clm_nudge) call apply_clm_nudge
 
 
       ! at this point, u,v,w and tracers are up to n+1
