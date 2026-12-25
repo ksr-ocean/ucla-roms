@@ -1,0 +1,9 @@
+      ! Horizontal advection of momentum (u,v) on its own.
+      ! .true. : 5th-order upstream-biased in the corrector, 6th-order
+      !          centered in the predictor. This widens the ghost rows
+      !          to 3 (bf in dimensions.F), so every subdomain needs at
+      !          least 3 points in each direction.
+      ! .false.: hadv_scheme of advection.opt, 2 ghost rows
+      ! Temperature, salinity, other tracers and w always use hadv_scheme.
+
+      logical,parameter :: uv_adv_up5 = .false.

@@ -11,6 +11,7 @@
       private
 
 #include "cppdefs.opt"
+#include "uv_up5.opt"
 
       integer,parameter, public :: gnx = LLm
       integer,parameter, public :: gny = MMm
@@ -19,7 +20,8 @@
       integer,parameter, public :: npx = np_xi
       integer,parameter, public :: npy = np_eta
 
-      integer,parameter, public ::  bf = 2 ! allocation buffer size
+      ! allocation buffer size: uv_adv_up5 reads u,v 3 points away
+      integer,parameter, public ::  bf = merge(3,2,uv_adv_up5)
 
       integer,public            :: nx   ! Can vary between subdomains so not compile time parameters
       integer,public            :: ny

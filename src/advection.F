@@ -12,6 +12,7 @@
       use ocean_vars
       use grid
       use tracers
+      use uv_up5
 
       implicit none
 
@@ -76,6 +77,14 @@
       if (.not.uv_adv.and.curvgrid) then
         print *, 'Curvgrid cant be true when uv_adv is false'
         stop
+      endif
+
+      ! bf is still 2 if the case folder has an older copy of dimensions.F.
+      ! Ghost points are filled by the adjacent subdomain only.
+      if (uv_adv_up5.and.(bf<3.or.min(nx,ny)<3)) then
+        print *, 'uv_adv_up5 needs bf=3 and 3 points per subdomain;',
+     &           ' node, bf, nx, ny:', mynode,bf,nx,ny
+        error stop
       endif
 
       allocate(wrk1(GLOBAL_2D_ARRAY))
@@ -197,7 +206,8 @@
 
       if (.not.uv_adv) return
 
-      select case (hadv_scheme)
+      ! uv_adv_up5 replaces fluxes of the up3 routine
+      select case (merge(adv_up3,hadv_scheme,uv_adv_up5))
       case (adv_up3)
         call uv_hadv_up3(ru,rv,k)
       case (adv_c4)
@@ -487,6 +497,11 @@
         enddo
       enddo
 # undef vxx
+      if (uv_adv_up5) then       ! 5th order
+        call u_flux_up5(UFx,UFe,k,1.)
+        call v_flux_up5(VFx,VFe,k,1.)
+      endif
+
       do j=1,ny
         do i=1,nx
           ru(i,j,k)=ru(i,j,k)-UFx(i,j  )+UFx(i-1,j)
@@ -623,6 +638,11 @@
         enddo
       enddo
 # undef vxx
+      if (uv_adv_up5) then       ! 6th order
+        call u_flux_up5(UFx,UFe,k,0.)
+        call v_flux_up5(VFx,VFe,k,0.)
+      endif
+
       do j=1,ny
         do i=1,nx
           ru(i,j,k)=ru(i,j,k)-UFx(i,j  )+UFx(i-1,j)
