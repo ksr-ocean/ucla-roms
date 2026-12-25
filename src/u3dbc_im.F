@@ -326,4 +326,9 @@
         enddo
       endif
 
+! A wall lets nothing through, also in its corner with an open boundary,
+! which the loops along the open boundary include.
+      if (west_bnd.and..not.obc_west) u(1,j0:j1,:,nnew)=0.
+      if (east_bnd.and..not.obc_east) u(nx+1,j0:j1,:,nnew)=0.
+
       end subroutine u3dbc
