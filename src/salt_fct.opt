@@ -1,0 +1,16 @@
+
+      ! ****************************************************************
+      ! user inputs: limiter for the advection of salinity at river mouths
+
+      logical,parameter,public :: do_salt_fct = .false.
+      ! .true.: only around the river mouths, .false.: everywhere
+      logical,parameter :: salt_fct_box = .true.
+      ! Radius around a mouth in grid cells, from the largest flow Q
+      ! [m3/s] of the river in the forcing files:
+      ! min( rmax, max( rmin, qscale*sqrt(Q) ) )
+      real,parameter :: salt_fct_rmin   = 12.
+      real,parameter :: salt_fct_rmax   = 150.
+      real,parameter :: salt_fct_qscale = 0.6
+
+      ! end user inputs
+      ! ****************************************************************
