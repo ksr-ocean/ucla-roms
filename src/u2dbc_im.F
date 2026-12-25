@@ -229,4 +229,9 @@
      &                                +ubar(nx+1,ny,knew))
       endif
 
+! A wall lets nothing through, also in its corner with an open boundary,
+! which the loops along the open boundary include.
+      if (west_bnd.and..not.obc_west) ubar(1,j0:j1,knew)=0.
+      if (east_bnd.and..not.obc_east) ubar(nx+1,j0:j1,knew)=0.
+
       end subroutine u2dbc
