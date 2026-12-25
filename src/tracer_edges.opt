@@ -1,0 +1,16 @@
+
+      ! ****************************************************************
+      ! user inputs: horizontal advection of tracers beside land and at
+      ! open edges
+
+      ! .true.: the upstream correction of the 3rd-order scheme is left
+      !         out where one of its three points is land (as C-Worthy's
+      !         UPSTREAM_TS_LAND_CURV)
+      logical,parameter :: t_land_curv = .false.
+
+      ! .true.: water that enters through an open edge carries the value
+      !         just outside, not the mean of outside and inside
+      logical,parameter :: t_inflow_upwind = .false.
+
+      ! end user inputs
+      ! ****************************************************************
