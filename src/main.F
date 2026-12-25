@@ -99,6 +99,7 @@
 #endif
 #ifdef NHMG
       use nhmg
+      use nh_restart, only: nh_restart_matrix,nh_restart_state
 #endif
       use dimensions
       use scoord
@@ -128,6 +129,9 @@
       implicit none
 
       integer ierr
+#ifdef NHMG
+      logical :: restarted
+#endif
 
       iic=0  ; kstp=1 ; knew=1  
       iif=1  ; nstp=1          
@@ -211,9 +215,12 @@
       call init_implicit_fs        ! sets the Robin coefficient robin_beta
 #endif
       call nhmg_set_masks(nx,ny,bf,padd_X,padd_E,rmask,umask,vmask)
+      restarted=nh_restart_matrix(.true.)
       call nhmg_matrices(nx,ny,N,bf,padd_X,padd_E,dzdxi,dzdeta,Hz,
      &                   dm_r(0:nx+1,0:ny+1),
      &                   dn_r(0:nx+1,0:ny+1)    )
+      if (restarted) restarted=nh_restart_matrix(.false.)
+      call nh_restart_state
 #endif
 
       call set_HUV
@@ -275,6 +282,7 @@ CR      write(*,*)  ' -2' MYID
 #ifdef NHMG
       use nhmg
       use advection, only: w_retilt
+      use nh_restart, only: nh_zeta
 #endif
       use grid
       use ocean_vars
@@ -350,6 +358,7 @@ CR      write(*,*)  ' -2' MYID
      &                   dm_r(0:nx+1,0:ny+1),
      &                   dn_r(0:nx+1,0:ny+1)    )
         call w_retilt(-1.)
+        nh_zeta=zeta(:,:,knew)           ! for the restart file
       endif
 #endif
 

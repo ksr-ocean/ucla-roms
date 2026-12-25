@@ -51,6 +51,7 @@
       use tri_solvers
       use hmixing
       use river_frc, only: river_source,river_flux_3d
+      use nh_restart, only: nh_trends
 
       implicit none
       integer  i,j,k
@@ -570,6 +571,7 @@
 
       iprec1 = 1+mod(iprec1,2)
       iprec2 = 1+mod(iprec2,2)
+      nh_trends = min(nh_trends+1,2)
 
 #  ifdef NH_IMPLICIT_FS
       call implicit_fs_finish   ! zeta(n+1), DU_avg1, DU_avg2 from the final transports

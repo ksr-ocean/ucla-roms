@@ -29,6 +29,7 @@
       use dimensions
       use param
       use river_frc
+      use nh_restart, only: nh_trends
       use wec_frc
 #ifdef NHMG
       use nhmg
@@ -453,7 +454,7 @@
 #else
 #  define NHD_PRED(a) (1.5*a(i,j,k,iprec2)-0.5*a(i,j,k,iprec1))
 #endif
-      if (iic.ge.(ntstart+2)) then ! NH prsgrd from the stored trends
+      if (nh_trends>=2) then       ! NH prsgrd from the stored trends
         do k=1,nz
           do j=1,ny
             do i=1,nx

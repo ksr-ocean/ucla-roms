@@ -15,6 +15,9 @@
       use analytical
       use mixing
       use gls_mixing, only: gls_on,get_init_gls
+#ifdef NHMG
+      use nh_restart, only: get_init_nh
+#endif
       use ocean_vars
       use basic_output
       use scalars
@@ -500,6 +503,10 @@ c--#define VERBOSE
         if (init_type==exact_rst.and.forw_start/=1) init_type=apprx_rst
 #endif
       endif
+#if defined NHMG && defined EXACT_RESTART
+      call get_init_nh(ncid,record,tindx,
+     &                 tindx==2.or.init_type==exact_rst)
+#endif
       if (diag_pflx)  call get_init_slow(ncid,record,tindx)
       if (obc_tuning) call get_init_tune(ncid,record)
 

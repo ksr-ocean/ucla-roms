@@ -16,6 +16,9 @@
       use scalars
       use ocean_vars
       use gls_mixing
+#ifdef NHMG
+      use nh_restart, only: def_rst_nh,wrt_rst_nh
+#endif
       implicit none
       private
 
@@ -577,6 +580,9 @@
 # endif
 #endif
 
+#if defined NHMG && defined EXACT_RESTART
+        call wrt_rst_nh(ncid,rec_rst)
+#endif
         if (gls_on)     call wrt_rst_gls(ncid,rec_rst)
         if (obc_tuning) call wrt_rst_tune(ncid,rec_rst)
         if (diag_pflx)  call wrt_rst_diag_slow(ncid,rec_rst)
@@ -877,6 +883,9 @@
       ierr = nf90_put_att(ncid,varid,'long_name',vname(2,indxHbbl))
       ierr = nf90_put_att(ncid,varid,'units',vname(3,indxHbbl))
 # endif
+#if defined NHMG && defined EXACT_RESTART
+      call def_rst_nh(ncid)
+#endif
       if (gls_on) call def_rst_gls(ncid)
 
       if (diag_pflx) then
