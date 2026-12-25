@@ -1,0 +1,13 @@
+
+      ! ****************************************************************
+      ! user inputs: let the tides grow from 0 after a start from rest
+
+      logical,parameter :: tide_ramp = .false.
+      ! Time at which the tides are 0, normally that of the initial state
+      ! [s, as ocean_time]. It is fixed, so a restart goes on with the ramp.
+      real,parameter :: tide_ramp_start = 0.
+      ! Length of the cosine ramp [s]
+      real,parameter :: tide_ramp_len = 86400.
+
+      ! end user inputs
+      ! ****************************************************************

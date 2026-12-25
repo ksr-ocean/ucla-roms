@@ -1,0 +1,12 @@
+
+      ! ****************************************************************
+      ! user inputs: tracers at open edges (cpp key OBC_TORLANSKI)
+
+      ! .false.: every level takes boundary data or interior water by the
+      !          direction of its own velocity
+      ! .true. : the whole column by the direction of the depth-mean
+      !          velocity, so that levels of both kinds do not alternate
+      logical,parameter :: t_obc_column = .false.
+
+      ! end user inputs
+      ! ****************************************************************

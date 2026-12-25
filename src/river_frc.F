@@ -53,6 +53,7 @@
       public set_river_frc
       public init_river_frc
       public river_tfluxes
+      public river_peak_flow
 
       contains
 
@@ -274,6 +275,43 @@
       enddo
 
       end subroutine river_tfluxes  !]
+! ----------------------------------------------------------------------
+      subroutine river_peak_flow(peak)  ![
+      ! Largest flow [m3/s] of every river in all records of the forcing
+      ! files, not only until now: it has to be the same after a restart
+      use netcdf
+      implicit none
+
+      ! output
+      real,dimension(nriv),intent(out) :: peak
+
+      ! local
+      integer :: ifile,irec,nrec,ierr,ncid,varid
+      integer,dimension(2) :: dimids
+      real,dimension(nriv,1) :: vol
+
+      if (analytical) then
+        peak=riv_vol
+        return
+      endif
+
+      peak=0.
+      do ifile=1,max_frc
+        ierr=nf90_open(frcfile(ifile),nf90_nowrite,ncid)
+        if (ierr/=0) call handle_ierr(ierr,
+     &                  'river_peak_flow: opening ',frcfile(ifile))
+        if (nf90_inq_varid(ncid,nc_rvol%vname,varid)==nf90_noerr) then
+          ierr=nf90_inquire_variable(ncid,varid,dimids=dimids)
+          ierr=nf90_inquire_dimension(ncid,dimids(2),len=nrec)
+          do irec=1,nrec
+            call ncread(ncid,nc_rvol%vname,vol(:,1),(/1,irec/))
+            peak=max(peak,vol(:,1))
+          enddo
+        endif
+        ierr=nf90_close(ncid)
+      enddo
+
+      end subroutine river_peak_flow  !]
 ! ----------------------------------------------------------------------
       subroutine set_ana_river_frc  ![
       ! Analytical river forcing volume and tracer data

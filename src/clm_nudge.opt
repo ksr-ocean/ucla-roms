@@ -1,0 +1,12 @@
+
+      ! ****************************************************************
+      ! user inputs: relaxation of temperature and salinity to a climatology
+
+      logical,parameter,public :: do_clm_nudge = .false.
+      logical,parameter :: nudge_temp = .true.
+      logical,parameter :: nudge_salt = .true.
+      ! one file per subdomain, the number is inserted before .nc
+      character(len=*),parameter :: clm_file = 'roms_clm.nc'
+
+      ! end user inputs
+      ! ****************************************************************

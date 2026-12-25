@@ -15,6 +15,7 @@
       private                                              ! default variables private to module
 
 #include "tides.opt"
+#include "tides_ramp.opt"
 
       real, dimension(:)    ,allocatable :: ftide
       real, dimension(:,:,:),allocatable :: ztide_r,ztide_i
@@ -74,6 +75,14 @@
         call store_string_att(tide_opt, ', real')
       endif
 
+      if (tide_ramp) then
+        write(string, '(A,F12.4)') ', ramp from day',
+     &                               tide_ramp_start*sec2day
+        call store_string_att(tide_opt, string)
+        if (mynode==0) write(*,'(7x,A,2F12.4)')
+     &    'tides :: ramp from and to day:',tide_ramp_start*sec2day,
+     &                      (tide_ramp_start+tide_ramp_len)*sec2day
+      endif
       if (pot_tides) call store_string_att(tide_opt, ', tidalpotential')
       if (bry_tides) call store_string_att(tide_opt, 
      &                                     ', barotropictide@boundary') 
@@ -89,7 +98,7 @@
 
       ! local
       integer :: itide,i,j
-      real :: omT
+      real :: omT,ct,st,ramp
 
       if (.not.allocated(ftide)) then 
         call init_tides
@@ -99,9 +108,17 @@
         ptide = 0
       endif
 
+      ramp = 1.
+      if (tide_ramp) then
+        ramp = (time+0.5*dt-tide_ramp_start)/tide_ramp_len
+        ramp = 0.5-0.5*cos(pi*min(1.,max(0.,ramp)))
+      endif
+
       do itide=1,ntides
 
         omT = ftide(itide)*(time+0.5*dt)
+        ct = ramp*cos(omT)
+        st = ramp*sin(omT)
 
         if (bry_tides) then
 
@@ -113,15 +130,15 @@
 #   endif
             do j=j0,j1
               zeta_west(j) =zeta_west(j)
-     &        + ztide_r(0,j,itide)*cos(omT)- ztide_i(0,j,itide)*sin(omT)
+     &        + ztide_r(0,j,itide)*ct- ztide_i(0,j,itide)*st
             enddo
             do j=j0,j1
               ubar_west(j)=ubar_west(j)
-     &        + utide_r(1,j,itide)*cos(omT)- utide_i(1,j,itide)*sin(omT)
+     &        + utide_r(1,j,itide)*ct- utide_i(1,j,itide)*st
             enddo
             do j=1,j1
               vbar_west(j)=vbar_west(j)
-     &        + vtide_r(0,j,itide)*cos(omT)- vtide_i(0,j,itide)*sin(omT)
+     &        + vtide_r(0,j,itide)*ct- vtide_i(0,j,itide)*st
             enddo
           endif
 
@@ -133,15 +150,15 @@
 #   endif
             do j=j0,j1
               zeta_east(j) =zeta_east(j)
-     &        + ztide_r(nx+1,j,itide)*cos(omT)- ztide_i(nx+1,j,itide)*sin(omT)
+     &        + ztide_r(nx+1,j,itide)*ct- ztide_i(nx+1,j,itide)*st
             enddo
             do j=j0,j1
               ubar_east(j)=ubar_east(j)
-     &        + utide_r(nx+1,j,itide)*cos(omT)- utide_i(nx+1,j,itide)*sin(omT)
+     &        + utide_r(nx+1,j,itide)*ct- utide_i(nx+1,j,itide)*st
             enddo
             do j=1,j1
               vbar_east(j)=vbar_east(j)
-     &        + vtide_r(nx+1,j,itide)*cos(omT)- vtide_i(nx+1,j,itide)*sin(omT)
+     &        + vtide_r(nx+1,j,itide)*ct- vtide_i(nx+1,j,itide)*st
             enddo
           endif
 
@@ -153,15 +170,15 @@
 #   endif
             do i=i0,i1
               zeta_south(i)=zeta_south(i)
-     &        + ztide_r(i,0,itide)*cos(omT)- ztide_i(i,0,itide)*sin(omT)
+     &        + ztide_r(i,0,itide)*ct- ztide_i(i,0,itide)*st
             enddo
             do i=1,i1
               ubar_south(i)=ubar_south(i)
-     &        + utide_r(i,0,itide)*cos(omT)- utide_i(i,0,itide)*sin(omT)
+     &        + utide_r(i,0,itide)*ct- utide_i(i,0,itide)*st
             enddo
             do i=i0,i1
               vbar_south(i)=vbar_south(i)
-     &        + vtide_r(i,1,itide)*cos(omT)- vtide_i(i,1,itide)*sin(omT)
+     &        + vtide_r(i,1,itide)*ct- vtide_i(i,1,itide)*st
             enddo
           endif
           if (obc_north.and.north_bnd) then
@@ -172,15 +189,15 @@
 #   endif
             do i=i0,i1
               zeta_north(i)=zeta_north(i)
-     &        + ztide_r(i,ny+1,itide)*cos(omT)- ztide_i(i,ny+1,itide)*sin(omT)
+     &        + ztide_r(i,ny+1,itide)*ct- ztide_i(i,ny+1,itide)*st
             enddo
             do i=1,i1
               ubar_north(i)=ubar_north(i)
-     &        + utide_r(i,ny+1,itide)*cos(omT)- utide_i(i,ny+1,itide)*sin(omT)
+     &        + utide_r(i,ny+1,itide)*ct- utide_i(i,ny+1,itide)*st
             enddo
             do i=i0,i1
               vbar_north(i)=vbar_north(i)
-     &        + vtide_r(i,ny+1,itide)*cos(omT)- vtide_i(i,ny+1,itide)*sin(omT)
+     &        + vtide_r(i,ny+1,itide)*ct- vtide_i(i,ny+1,itide)*st
             enddo
           endif
         endif  ! bry_tides
@@ -192,7 +209,7 @@
           do j=0,ny+1
             do i=0,nx+1
               ptide(i,j)= ptide(i,j)
-     &      + ptide_r(i,j,itide)*cos(omT)-ptide_i(i,j,itide)*sin(omT)
+     &      + ptide_r(i,j,itide)*ct-ptide_i(i,j,itide)*st
             enddo
           enddo
 
