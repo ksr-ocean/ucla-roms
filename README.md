@@ -1,16 +1,22 @@
-# UCLA ROMS for CPU clusters: branch `cpu-port`
+# UCLA ROMS for CPU clusters, non-hydrostatic: branch `cpu-port-nh`
 
-This branch is [UCLA ROMS](https://github.com/CESR-lab/ucla-roms) (branch `development`, commit a0e2896, 9 November 2026) with repairs and additional options for long regional runs on CPU clusters. It is a working branch. It is not part of UCLA ROMS, and there is no pull request for it.
+This branch is for non-hydrostatic runs of [UCLA ROMS](https://github.com/CESR-lab/ucla-roms) on CPU clusters. It consists of
+
+- the branch [`cpu-port`](https://github.com/ksr-ocean/ucla-roms/tree/cpu-port): UCLA's `development` with repairs and additional options,
+- UCLA's newer non-hydrostatic branch `nh_imp_fs` (commit d6509a2, 2 November 2026) with an implicit free surface,
+- repairs of the two together: rain, rivers and releases with the implicit surface, land at open edges, exact restarts.
+
+It is a working branch. It is not part of UCLA ROMS, and there is no pull request for it. **It has been tested on small cases only, not yet on a production run** (see [Tests](#tests)).
 
 | Branch | Use it for |
 |---|---|
-| `cpu-port` (this one) | hydrostatic runs |
-| [`cpu-port-nh`](https://github.com/ksr-ocean/ucla-roms/tree/cpu-port-nh) | non-hydrostatic runs; contains everything in `cpu-port` |
+| [`cpu-port`](https://github.com/ksr-ocean/ucla-roms/tree/cpu-port) | hydrostatic runs |
+| `cpu-port-nh` (this one) | non-hydrostatic runs; contains everything in `cpu-port` |
 | `development`, `main` | unchanged copies of UCLA ROMS |
 
 UCLA's own instructions still apply: [readme](readme), [compiling](Documentation/readme.1.compile-ROMS), [setting up a model](Documentation/readme.2.model-setup).
 
-**Contents:** [Quick start](#quick-start) · [Your own run](#your-own-run) · [What differs from UCLA ROMS](#what-differs-from-ucla-roms) · [Options](#options) · [Exact restart](#exact-restart) · [Known limits](#known-limits) · [Tests](#tests)
+**Contents:** [Quick start](#quick-start) · [Non-hydrostatic runs](#non-hydrostatic-runs) · [Your own run](#your-own-run) · [What differs from UCLA ROMS](#what-differs-from-ucla-roms) · [Options](#options) · [Exact restart](#exact-restart) · [Known limits](#known-limits) · [Tests](#tests)
 
 ## Quick start
 
@@ -19,7 +25,7 @@ You need a Fortran compiler, MPI, netCDF-C and netCDF-Fortran.
 ### 1. Get the code
 
 ```bash
-git clone -b cpu-port https://github.com/ksr-ocean/ucla-roms.git
+git clone -b cpu-port-nh https://github.com/ksr-ocean/ucla-roms.git
 cd ucla-roms
 export ROMS_ROOT=$PWD
 export PATH=./:$ROMS_ROOT/Tools-Roms:$PATH
@@ -27,7 +33,7 @@ export PATH=./:$ROMS_ROOT/Tools-Roms:$PATH
 
 ### 2. Build the libraries and tools
 
-The NHMG library must be built once, also for hydrostatic runs.
+The NHMG library holds the pressure solver. Build it once, and again after every update of `NHMG/src`.
 
 **Intel.** Tested on SDSC Expanse with these modules; use the names of your own system elsewhere:
 
@@ -61,7 +67,55 @@ make                      # gfortran: make COMPILER=gnu
 mpiexec -n 6 ./roms river_ana.in
 ```
 
-The log ends with `MAIN: DONE`. The realistic examples need input files: `cd Examples/input_data && ./get_input_files.sh`.
+The log ends with `MAIN: DONE`. A non-hydrostatic example on 4 processes, less than a minute, with its own check (needs Python with numpy and netCDF4):
+
+```bash
+cd ../NH/River_rain
+make                      # gfortran: make COMPILER=gnu
+python check.py           # ends with PASS; other launchers: --launch "srun -n 4"
+```
+
+The realistic examples need input files: `cd Examples/input_data && ./get_input_files.sh`.
+
+## Non-hydrostatic runs
+
+### Keys in `cppdefs.opt`
+
+| Key | Meaning |
+|---|---|
+| `NHMG` | non-hydrostatic pressure. Without it the run is hydrostatic |
+| `NH_IMPLICIT_FS` | implicit free surface: the pressure solver also moves the sea level. Without it the usual fast barotropic steps do |
+| `OBC_M2FLATHER` or `OBC_M2SPECIFIED` | open edges. With the implicit surface every other choice acts like `OBC_M2SPECIFIED` |
+| `EXACT_RESTART` | exact restart, see [below](#exact-restart) |
+
+With `NH_IMPLICIT_FS` the settings in `fast_coupling.opt` have no effect.
+
+### Solver settings: `nhmg_namelist`
+
+This file must be in the folder of the run; copy it from an example in `Examples/NH`. One entry depends on the surface:
+
+| Surface | `surface_neumann` |
+|---|---|
+| implicit (`NH_IMPLICIT_FS`) | `.false.`; the run stops otherwise |
+| fast barotropic steps | `.true.`; with `.false.` a run with open edges can blow up |
+
+### Number of processes and layers
+
+The solver halves the grid several times, and at the coarse end it joins pairs of processes.
+
+- **Processes:** `NP_XI` and `NP_ETA` must be powers of two.
+- **Cells per process:** the numbers in both directions must be divisible by two on every level that is halved. Multiples of 16 or 32 are a good choice.
+- **Layers:** use 32, 48, 64, 96 or 128.
+
+The run stops with a message if processes or cells do not fit. Unsuitable numbers of layers (50, 60, 80, 100) only give a warning: the solver is then slow and may stop too early. In a river test, 48 layers reached an error of 5e-9 after 3 rounds, 50 layers 8e-6 after 10.
+
+### Rain, rivers, pipes and releases
+
+They enter the sea level and the salt budget with both surfaces. `Examples/NH/River_rain` checks this. A river may also lie in the outermost row of the grid if the implicit surface is used.
+
+### Child grids
+
+A non-hydrostatic parent run writes its vertical velocity with the boundary data (`extract_data`). A child run reads `w_west`, `w_east`, `w_south` and `w_north` if the boundary files have them; otherwise the vertical velocity at the open edges is zero.
 
 ## Your own run
 
@@ -88,12 +142,20 @@ In `.opt` files, put no comment behind a real number. The preprocessor `mpc` can
 | Many fast steps per slow step (more than 144) | No overrun of the array of weights |
 | Runaway velocities | The run stops, names a place and returns an error code. Limit 20 m/s: `max_speed.opt` |
 | File errors | A missing file or a full disk ends all processes with a message and an error code |
+| Land in non-hydrostatic runs | No false force beside land. Former formula: `nh_land_faces.opt` |
+| Water with the implicit surface | Rain, evaporation, rivers, pipes and releases reach the sea level |
+| Land just outside an open edge, implicit surface | It is a wall; boundary files may hold missing values there |
+| Non-hydrostatic restart | Exact; the restart file also holds the pressure and the vertical velocity |
+| Water releases (`cdr_volume`, release at one point) | The full volume arrives |
+| Restart with `ANA_INITIAL` | Forcing is read at the time of the restart |
+| Boundary data for child grids | Velocity and tracers have the time of the record |
+| Vertical velocity in history files | Has the time of the record. It differs slightly from files written with `cpu-port` |
 
-Smaller repairs: two advection constants in double precision, averages of fluxes start from zero, gfortran compiles `flux_frc.F`. See `git log development..cpu-port`.
+Smaller repairs: two advection constants in double precision, averages of fluxes start from zero, gfortran compiles `flux_frc.F`. See `git log development..cpu-port-nh`.
 
 ### Options
 
-All are off by default.
+All are off by default. They come from `cpu-port` and were tested in hydrostatic runs only.
 
 | File | Setting | What it does |
 |---|---|---|
@@ -120,29 +182,42 @@ A restarted run continues bit for bit if
 - `nrpf_rst = 2` in `ocean_vars.opt`, so that a restart file holds two consecutive steps,
 - the new run starts from record 2 (`NRREC` in the `.in` file).
 
-Runs with analytical boundary values (`ANA_BRY`) restart, but not exactly.
+This holds for hydrostatic and non-hydrostatic runs, with both surfaces. A start from a single record, or from a file without the pressure, is possible but not exact. Runs with analytical boundary values (`ANA_BRY`) restart, but not exactly.
 
 ## Known limits
 
-- **Rivers:** keep river cells off the outermost row of the grid. Part of their water is lost there.
+- **Rivers:** in hydrostatic runs and with the fast steps, keep river cells off the outermost row of the grid. Part of their water is lost there.
 - **Sponge:** it also damps the depth-mean current. Keep `dt*v_sponge*(pm**2+pn**2)` below about 0.2, or set `sponge_max_courant`.
-- **Water releases** with volume (`cdr_volume`): use `cpu-port-nh`, where they are repaired.
-- **Vertical velocity** in history files is partly from the step before. The other fields are not affected. Corrected in `cpu-port-nh`.
-- **Boundary data for child grids** (`extract_data`): velocity and tracers are one step older than their time stamp. Corrected in `cpu-port-nh`.
-- **Non-hydrostatic runs:** use `cpu-port-nh`. Restarts of non-hydrostatic runs are not exact here.
+- **Layers:** see [above](#number-of-processes-and-layers); an unsuitable number is not stopped.
+- **First two steps, implicit surface:** the predictor does not yet contain rain and rivers. The water budget is exact all the same.
+- **Averages:** three-dimensional fields are averaged from the step before, as in `development`.
 - The key `QCORRECTION` and the example `Extract_data` do not compile, as in `development`.
 - The stored results in `Examples/*/code_check` are older than `development`, so its own test script reports differences.
 
 ## Tests
 
-- **Seven examples** (Filament, Flux_frc, Pipes_ana, Pipes_real, Rivers_ana, Rivers_real, bgc_real with BEC) run with gfortran and with Intel 19.1 on Expanse; the two agree to about 1e-7. Adding the options did not change the results bit for bit as long as they are off.
-- **Unset memory:** the same results whatever unused memory holds, with the default settings and with the combination above.
-- **New examples with a check:**
+All tests below ran with gfortran and with Intel 19.1 on Expanse, on 4 processes, for up to 240 steps.
+
+| Non-hydrostatic test | Result |
+|---|---|
+| Basin with river, pipe and rain, both surfaces | water and salt exact to rounding |
+| River in the outermost row, land outside open edges, implicit surface | water of every cell exact to rounding, temperature and salinity uniform |
+| Seamount with open edges, both surfaces | gfortran and Intel agree to 1e-8 |
+| Real coast with a river, 48 layers | runs; differences between compilers come from rounding |
+| Unset memory filled in different ways | same results bit for bit |
+
+Exact restart (bit for bit) was tested with gfortran, for a closed basin and a real coast, with both surfaces.
+
+The seven hydrostatic examples of `cpu-port` give the same results here, except for the vertical velocity in history files.
+
+**Examples with a check** (`check.py`):
 
 | Example | Shows |
 |---|---|
-| `Examples/Rain_column` | KPP with rain and evaporation (`check.py`) |
-| `Examples/GLS_columns` | k-epsilon mixing in four water columns |
-| `Examples/NH/Still_water` | water at rest beside land stays at rest, non-hydrostatic (`check.py`) |
+| `Examples/NH/River_rain` | water and salt of river, pipe and rain |
+| `Examples/NH/Still_water` | water at rest beside land stays at rest |
+| `Examples/Rain_column` | KPP with rain and evaporation, hydrostatic |
 
-Not tested: MARBL, waves (WEC), particles.
+`Examples/NH/TANK_CHECKER` compares the surface conditions with each other. With gfortran, copy `Examples/Makefile` there first.
+
+**Not tested:** production runs, more than 8 processes, periodic grids (non-hydrostatic), the options above in non-hydrostatic runs, MARBL, waves (WEC), particles.
