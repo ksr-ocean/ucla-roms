@@ -2,8 +2,14 @@
       ! ****************************************************************
       ! user inputs: limiter for the advection of salinity at river mouths
 
-      logical,parameter,public :: do_salt_fct = .false.
-      ! .true.: only around the river mouths, .false.: everywhere
+#ifdef NHMG
+      logical,parameter :: do_salt_fct = .false.  ! not tested with NHMG
+#else
+      logical,parameter :: do_salt_fct = .true.
+#endif
+      ! No effect with ADV_ISONEUTRAL.
+      ! .true.: only around the river mouths, so no effect in a run without
+      !         rivers (river_source), .false.: everywhere
       logical,parameter :: salt_fct_box = .true.
       ! (Mouths are those of river_frc: pipes are not limited. With an
       ! analytical river that changes in time the radius follows the flow

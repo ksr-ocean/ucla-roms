@@ -8,13 +8,19 @@
       !         UPSTREAM_TS_LAND_CURV)
       !         No effect with ADV_ISONEUTRAL, which uses the 4th-order
       !         scheme.
-      logical,parameter :: t_land_curv = .false.
+#ifdef NHMG
+      logical,parameter :: t_land_curv = .false.  ! not tested with NHMG
+#else
+      logical,parameter :: t_land_curv = .true.
+#endif
 
       ! .true.: water that enters through an open edge carries the value
       !         just outside, not the mean of outside and inside
-      logical,parameter :: t_inflow_upwind = .false.
-
-      ! (Not tested in non-hydrostatic runs.)
+#ifdef NHMG
+      logical,parameter :: t_inflow_upwind = .false.  ! not tested with NHMG
+#else
+      logical,parameter :: t_inflow_upwind = .true.
+#endif
 
       ! end user inputs
       ! ****************************************************************

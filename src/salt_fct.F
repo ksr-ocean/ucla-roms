@@ -40,6 +40,14 @@
 
 #include "salt_fct.opt"
 
+      ! With salt_fct_box there is nothing to limit in a run without rivers
+#ifdef ADV_ISONEUTRAL
+      logical,parameter,public :: salt_fct_on=.false.
+#else
+      logical,parameter,public :: salt_fct_on=
+     &              do_salt_fct.and.(river_source.or..not.salt_fct_box)
+#endif
+
       real,allocatable,dimension(:,:,:) :: Ax,Ay,Az   ! high-order less upwind flux
       real,allocatable,dimension(:,:,:) :: Std        ! S after the upwind fluxes
       real,allocatable,dimension(:,:,:) :: Rp,Rm      ! part of the in- and outflow that fits the bounds
@@ -58,9 +66,6 @@
       subroutine init_salt_fct  ![
       implicit none
 
-#ifdef ADV_ISONEUTRAL
-      error stop 'salt_fct: not for ADV_ISONEUTRAL'
-#endif
       allocate( Ax(GLOBAL_2D_ARRAY,nz) )
       allocate( Ay(GLOBAL_2D_ARRAY,nz) )
       allocate( Az(GLOBAL_2D_ARRAY,0:nz) )
@@ -89,9 +94,6 @@
       real,dimension(2)               :: lcount,gcount
       real,allocatable,dimension(:,:) :: mouth,all_mouths    ! x, y, radius
       integer,dimension(0:nnodes-1)   :: counts,offset
-
-      if (.not.river_source)
-     &  error stop 'salt_fct: salt_fct_box needs river_source'
 
       call river_peak_flow(peak)
       n=count(ridx(i0:i1,j0:j1)>0)

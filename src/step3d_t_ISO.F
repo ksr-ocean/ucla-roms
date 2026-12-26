@@ -133,7 +133,7 @@ c--#  define ntdf nrhs
 
         call t_hadv_cor(FX,FE,k,itrc)
         call river_tfluxes(FX,FE,k,itrc)
-        if (do_salt_fct.and.itrc==isalt)
+        if (salt_fct_on.and.itrc==isalt)
      &    call store_salt_flux(FX,FE,k)
 
 # ifndef ADV_ISONEUTRAL
@@ -796,12 +796,12 @@ c**               cff=1./(z_r(i,j,k+1)-z_r(i,j,k))
           enddo
         endif
 
-        if (do_salt_fct.and.itrc==isalt) call limit_salt_flux
+        if (salt_fct_on.and.itrc==isalt) call limit_salt_flux
 
         do j=1,ny
 
           call t_vadv_cor(FC,j,itrc)
-          if (do_salt_fct.and.itrc==isalt)
+          if (salt_fct_on.and.itrc==isalt)
      &      call limit_salt_vflux(FC,j)
 
           ! tadvz holds the C4(We+Wi) flux from diag_t_adv_vc4; tmixz
