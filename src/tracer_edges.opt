@@ -14,7 +14,7 @@
       !         just outside, not the mean of outside and inside
       logical,parameter :: t_inflow_upwind = .false.
 
-      ! (Our GPU model leaves both out in non-hydrostatic runs.)
+      ! (Not tested in non-hydrostatic runs.)
 
       ! end user inputs
       ! ****************************************************************
