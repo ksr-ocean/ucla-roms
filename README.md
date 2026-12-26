@@ -133,6 +133,7 @@ In `.opt` files, put no comment behind a real number. The preprocessor `mpc` can
 
 | Change | Effect |
 |---|---|
+| Coupling of fast and slow steps | Flat averaging window with the extrapolation constants 2.64/2.83/2.04, centred at n+1/2 and much steadier in strong currents. One switch for both, `b2_flat` in `fast_coupling.opt`; `.false.` gives the former power-function window with 3.63/4.47/2.05 |
 | Rain and evaporation in KPP | Mixing feels the fresh water. Before, rain in light wind was mixed too deep. Former formula: `kpp_fresh_water.opt` |
 | Water of rivers | The volume that enters is that of the river file, also where a river crosses into the next process. Former formula: `river_volume.opt` |
 | Pipes beside a process boundary | The sea level feels the pipe on both sides |
@@ -161,7 +162,6 @@ All are off by default. They come from `cpu-port` and were tested in hydrostatic
 |---|---|---|
 | `gls_mixing.opt` | `gls_on` | k-epsilon vertical mixing instead of KPP |
 | `uv_up5.opt` | `uv_adv_up5` | fifth-order advection of momentum; at least 3 points per process in each direction |
-| `fast_coupling.opt` | `bar_extrap = ext_b2`, `flat_window` | another coupling of fast and slow steps, steadier in strong currents. Use both together |
 | `salt_fct.opt` | `do_salt_fct` | no new extremes of salinity at river mouths. Runs without rivers need `salt_fct_box = .false.` |
 | `tracer_edges.opt` | `t_land_curv`, `t_inflow_upwind` | tracer advection beside land and at open edges |
 | `t3dbc.opt` | `t_obc_column` | one direction of flow per column for tracers at open edges |
@@ -172,7 +172,7 @@ All are off by default. They come from `cpu-port` and were tested in hydrostatic
 | `surf_fields.opt` | `do_surf_fields` | surface fields in separate files (`_srf`) with their own period |
 | `surf_derived.opt` | `srf_mld`, `srf_steric` | mixed layer depth and steric height in the `_srf` files |
 
-This combination was tested together in a realistic regional run, with KPP and with k-epsilon: `ext_b2` and `flat_window`, `do_salt_fct`, `t_land_curv`, `t_inflow_upwind`, and `light_shelf` for KPP.
+This combination was tested together in a realistic regional run, with KPP and with k-epsilon: `do_salt_fct`, `t_land_curv`, `t_inflow_upwind`, and `light_shelf` for KPP.
 
 ## Exact restart
 
