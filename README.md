@@ -38,7 +38,7 @@ export FCOMP=mpif90 MPIHOME=$MVAPICH2HOME
 export NETCDF_ROOT=$NETCDF_FORTRANHOME NETCDFC_ROOT=$NETCDF_CHOME
 
 (cd Tools-Roms && make mpc partit ncjoin)
-(cd NHMG/src && make)
+(cd NHMG/src && make)     # takes a few minutes
 ```
 
 **gfortran.** For example with the conda environment in `ci/environment.yml`. The first line replaces UCLA's Intel make files by those of its automatic tests:
@@ -61,7 +61,7 @@ make                      # gfortran: make COMPILER=gnu
 mpiexec -n 6 ./roms river_ana.in
 ```
 
-The log ends with `MAIN: DONE`. The realistic examples need input files: `cd Examples/input_data && ./get_input_files.sh`.
+On Expanse `mpiexec` does not work with these modules; use `srun -K1 --mpi=pmi2 -n 6 ./roms river_ana.in` inside a job. The log ends with `MAIN: DONE`. The realistic examples need input files: `cd Examples/input_data && ./get_input_files.sh`.
 
 ## Your own run
 
