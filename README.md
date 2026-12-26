@@ -107,6 +107,7 @@ All in this table are off by default.
 | `sponge.opt` | width, cosine shape, limit, departures only | shape of the sponge at open edges |
 | `clm_nudge.opt` | `do_clm_nudge` | relaxation of temperature and salinity to a climatology |
 | `tides_ramp.opt` | `tide_ramp` | tides grow over a day after a start from rest |
+| `advection.opt` | `t_spline_mp` | the vertical spline advection of tracers without new extremes at sharp layers (bounds of the MP5 scheme); keep `do_salt_fct` near rivers |
 | `light.opt` | `light_shelf` | turbid water on shelves, with KPP |
 | `surf_fields.opt` | `do_surf_fields` | surface fields in separate files (`_srf`) with their own period |
 | `surf_derived.opt` | `srf_mld`, `srf_steric` | mixed layer depth and steric height in the `_srf` files |

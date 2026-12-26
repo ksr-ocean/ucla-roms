@@ -1124,8 +1124,12 @@
       do k=nz-1,0,-1    !<-- recursive
         do i=1,nx
           Fz(i,k)=Fz(i,k)-CF(i,k+1)*Fz(i,k+1)
-
-          Fz(i,k+1)=Fz(i,k+1)*We(i,j,k+1)  ! Convert interface value
+        enddo
+      enddo
+      if (t_spline_mp) call t_mp_limit(Fz,j,itrc)
+      do k=1,nz-1
+        do i=1,nx
+          Fz(i,k)=Fz(i,k)*We(i,j,k)        ! Convert interface value
         enddo                               ! into vertical flux
       enddo
       do i=1,nx
@@ -1134,6 +1138,66 @@
       enddo
 
       end subroutine t_vadv_spline !]
+!----------------------------------------------------------------
+      subroutine t_mp_limit(Fz,j,itrc) ![
+
+      ! Keep given values of a tracer at the faces between the layers
+      ! within the monotonicity-preserving bounds of Suresh and Huynh
+      ! (1997, alpha=4). The bounds use five cells, two of them on the
+      ! downstream side.
+
+      ! Import
+      integer, intent(in) :: j,itrc
+      real,dimension(1-bf:nx+bf,0:nz) :: Fz
+      ! local
+      integer :: i,k,km2,km1,kp2
+      real :: vm2,vm1,v0,vp1,vp2,vmp,dm1,d0,dp1,d4p,d4m
+      real :: vul,vmd,vlc,vmin,vmax
+
+      do k=1,nz-1
+        do i=1,nx
+          if (We(i,j,k)>=0.) then            ! from below
+            km1=max(k-1,1)
+            km2=max(k-2,1)
+            kp2=min(k+2,nz)
+            v0 =t(i,j,k  ,nrhs,itrc)
+            vp1=t(i,j,k+1,nrhs,itrc)
+          else                               ! from above
+            km1=min(k+2,nz)
+            km2=min(k+3,nz)
+            kp2=max(k-1,1)
+            v0 =t(i,j,k+1,nrhs,itrc)
+            vp1=t(i,j,k  ,nrhs,itrc)
+          endif
+          vm1=t(i,j,km1,nrhs,itrc)
+          vmp=v0+minmod(vp1-v0,4.*(v0-vm1))
+          if ((Fz(i,k)-v0)*(Fz(i,k)-vmp) > 1.E-20) then
+            vm2=t(i,j,km2,nrhs,itrc)
+            vp2=t(i,j,kp2,nrhs,itrc)
+            dm1=vm2-2.*vm1+v0
+            d0 =vm1-2.*v0 +vp1
+            dp1=v0 -2.*vp1+vp2
+            d4p=minmod(minmod(4.*d0-dp1,4.*dp1-d0),minmod(d0,dp1))
+            d4m=minmod(minmod(4.*dm1-d0,4.*d0-dm1),minmod(dm1,d0))
+            vul=v0+4.*(v0-vm1)
+            vmd=0.5*(v0+vp1)-0.5*d4p
+            vlc=v0+0.5*(v0-vm1)+(4./3.)*d4m
+            vmin=max(min(v0,vp1,vmd),min(v0,vul,vlc))
+            vmax=min(max(v0,vp1,vmd),max(v0,vul,vlc))
+            Fz(i,k)=min(max(Fz(i,k),vmin),vmax)
+          endif
+        enddo
+      enddo
+
+      contains
+
+        pure function minmod(a,b)
+        real,intent(in) :: a,b
+        real :: minmod
+        minmod=max(0.,min(a,b))+min(0.,max(a,b))
+        end function minmod
+
+      end subroutine t_mp_limit !]
 !----------------------------------------------------------------
       subroutine t_vadv_up3(Fz,j,itrc) ![
 !DIR$ ATTRIBUTES FORCEINLINE :: t_vadv_up3
