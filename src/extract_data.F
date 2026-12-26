@@ -628,7 +628,7 @@
               call ncwrite(ncid,oname,wi,start2D)
               deallocate( wi )
 #else
-              call wvlcty (Wvl)
+              call wvlcty(Wvl,nnew)
               call interpolate(Wvl(:,:,1:nz),obj(i)%vari,coef,ip,jp)
               call ncwrite(ncid,oname,obj(i)%vari,start2D)
 #endif
