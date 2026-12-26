@@ -192,7 +192,7 @@ This holds for hydrostatic and non-hydrostatic runs, with both surfaces. A start
 - **First two steps, implicit surface:** the predictor does not yet contain rain and rivers. The water budget is exact all the same.
 - **Averages:** three-dimensional fields are averaged from the step before, as in `development`.
 - The key `QCORRECTION` and the example `Extract_data` do not compile, as in `development`.
-- The stored results in `Examples/*/code_check` are older than `development`, so its own test script reports differences.
+- **The automatic tests on GitHub fail** (red mark), for the unchanged `development` too. They ask for exactly the stored numbers in `Examples/*/code_check`; those for gfortran date from 2025, before later changes of `development`. Some repairs listed above also change results on purpose.
 
 ## Tests
 
