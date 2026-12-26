@@ -82,6 +82,7 @@ In `.opt` files, put no comment behind a real number. The preprocessor `mpc` can
 | Coupling of fast and slow steps | Flat averaging window with the extrapolation constants 2.64/2.83/2.04, centred at n+1/2 and much steadier in strong currents. One switch for both, `b2_flat` in `fast_coupling.opt`; `.false.` gives the former power-function window with 3.63/4.47/2.05 |
 | Salinity at river mouths | No new extremes from the advection near a mouth. Only in runs with rivers and without `ADV_ISONEUTRAL`: `do_salt_fct` in `salt_fct.opt` |
 | Temperature and salinity beside land and at open edges | The upstream correction uses no land points (`t_land_curv`); inflow carries the value just outside (`t_inflow_upwind`). Both in `tracer_edges.opt` |
+| Absorption of sunlight | The same for KPP and k-epsilon, from the layer thickness at each step: turbid water (Jerlov type III) up to 30 m depth, clear water (type I) beyond 70 m. Before: one type everywhere, computed once at the start. `light.opt` |
 | Rain and evaporation in KPP | Mixing feels the fresh water. Before, rain in light wind was mixed too deep. Former formula: `kpp_fresh_water.opt` |
 | Water of rivers | The volume that enters is that of the river file, also where a river crosses into the next process. Former formula: `river_volume.opt` |
 | Pipes beside a process boundary | The sea level feels the pipe on both sides |
@@ -108,11 +109,11 @@ All in this table are off by default.
 | `clm_nudge.opt` | `do_clm_nudge` | relaxation of temperature and salinity to a climatology |
 | `tides_ramp.opt` | `tide_ramp` | tides grow over a day after a start from rest |
 | `advection.opt` | `t_spline_mp` | the vertical spline advection of tracers without new extremes at sharp layers (bounds of the MP5 scheme); keep `do_salt_fct` near rivers |
-| `light.opt` | `light_shelf` | turbid water on shelves, with KPP |
+| `light.opt` | `light_scheme=light_chl` | absorption of sunlight from surface chlorophyll `chl` [mg/m3] in the forcing files (Ohlmann 2003) |
 | `surf_fields.opt` | `do_surf_fields` | surface fields in separate files (`_srf`) with their own period |
 | `surf_derived.opt` | `srf_mld`, `srf_steric` | mixed layer depth and steric height in the `_srf` files |
 
-The defaults were tested together in a realistic regional run, with k-epsilon and with KPP (there with `light_shelf`).
+The defaults were tested together in a realistic regional run, with k-epsilon and with KPP.
 
 ## Exact restart
 

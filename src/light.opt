@@ -1,14 +1,23 @@
 
       ! ****************************************************************
-      ! user inputs: how deep sunlight reaches (lmd_swr_frac.F, with KPP)
+      ! user inputs: how deep sunlight reaches (light.F)
 
-      ! .false.: clear water (Jerlov type 1) everywhere
-      ! .true. : turbid coastal water (type 5 of the table) where the depth is below
-      !          light_hcoast [m], clear water beyond light_hopen [m],
-      !          linear in between
-      logical,parameter :: light_shelf  = .false.
+      ! The same for KPP and k-epsilon:
+      ! light_blend: turbid water (Jerlov type III) where the depth is
+      !              below light_hcoast [m], clear water (type I) beyond
+      !              light_hopen [m], linear in between
+      ! light_chl  : from surface chlorophyll in the forcing files
+      ! light_type : one type everywhere, computed once at the start:
+      !              light_jwt with KPP, gls_jwt with k-epsilon
+      integer,parameter :: light_scheme = light_blend
+
       real,parameter    :: light_hcoast = 30.
       real,parameter    :: light_hopen  = 70.
+      integer,parameter :: light_jwt    = 1    ! 1-5: I, IA, IB, II, III
+
+      ! surface chlorophyll [mg/m3]; for a yearly climatology give the
+      ! time variable the attribute cycle_length
+      type (ncforce) :: nc_chl = ncforce(vname='chl',tname='chl_time')
 
       ! end user inputs
       ! ****************************************************************
