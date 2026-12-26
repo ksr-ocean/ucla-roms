@@ -44,7 +44,7 @@ export FCOMP=mpif90 MPIHOME=$MVAPICH2HOME
 export NETCDF_ROOT=$NETCDF_FORTRANHOME NETCDFC_ROOT=$NETCDF_CHOME
 
 (cd Tools-Roms && make mpc partit ncjoin)
-(cd NHMG/src && make)
+(cd NHMG/src && make)     # takes a few minutes
 ```
 
 **gfortran.** For example with the conda environment in `ci/environment.yml`. The first line replaces UCLA's Intel make files by those of its automatic tests:
@@ -67,12 +67,12 @@ make                      # gfortran: make COMPILER=gnu
 mpiexec -n 6 ./roms river_ana.in
 ```
 
-The log ends with `MAIN: DONE`. A non-hydrostatic example on 4 processes, less than a minute, with its own check (needs Python with numpy and netCDF4):
+On Expanse `mpiexec` does not work with these modules; use `srun -K1 --mpi=pmi2 -n 6 ./roms river_ana.in` inside a job. The log ends with `MAIN: DONE`. A non-hydrostatic example on 4 processes, less than a minute, with its own check. The check needs Python with numpy and netCDF4, which the standard Python on Expanse lacks; without it, run `./roms river_rain.in` on 4 processes.
 
 ```bash
 cd ../NH/River_rain
 make                      # gfortran: make COMPILER=gnu
-python check.py           # ends with PASS; other launchers: --launch "srun -n 4"
+python check.py           # ends with PASS; on Expanse: --launch "srun -K1 --mpi=pmi2 -n 4"
 ```
 
 The realistic examples need input files: `cd Examples/input_data && ./get_input_files.sh`.
