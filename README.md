@@ -131,7 +131,7 @@ Runs with analytical boundary values (`ANA_BRY`) restart, but not exactly.
 - **Boundary data for child grids** (`extract_data`): velocity and tracers are one step older than their time stamp. Corrected in `cpu-port-nh`.
 - **Non-hydrostatic runs:** use `cpu-port-nh`. Restarts of non-hydrostatic runs are not exact here.
 - The key `QCORRECTION` and the example `Extract_data` do not compile, as in `development`.
-- The stored results in `Examples/*/code_check` are older than `development`, so its own test script reports differences.
+- **The automatic tests on GitHub fail** (red mark), for the unchanged `development` too. They ask for exactly the stored numbers in `Examples/*/code_check`; those for gfortran date from 2025, before later changes of `development`. Some repairs listed above also change results on purpose.
 
 ## Tests
 
