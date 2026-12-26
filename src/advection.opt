@@ -28,3 +28,9 @@
       integer,parameter :: adv_up3 = 1,adv_c4 = 2,adv_weno=3,adv_spline=4
       integer,parameter :: hadv_scheme = adv_up3
       integer,parameter :: vadv_scheme = adv_spline
+
+      ! .true.: the spline values of tracers at the cell faces are kept
+      !         within the bounds of the MP5 scheme (Suresh and Huynh,
+      !         1997). No ripples at sharp layers, and no change where
+      !         the profile is resolved. Only with vadv_scheme=adv_spline
+      logical,parameter :: t_spline_mp = .false.

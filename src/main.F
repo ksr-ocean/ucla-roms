@@ -106,6 +106,7 @@
       use grid
       use ocean_vars
       use extract_data
+      use light, only: light_fraction
       use basic_output
       use scalars
       use analytical
@@ -161,7 +162,7 @@
       call setup_grid2
 
       call set_depth
-      call lmd_swr_frac                ! may be needed by ana_init.
+      call light_fraction(.true.)      ! may be needed by ana_init.
       call grid_stiffness              ! Report topographic slope
                                        ! parameters rx0, rx1
 
@@ -308,6 +309,7 @@ CR      write(*,*)  ' -2' MYID
       use tides
       use mixing
       use gls_mixing, only: gls_on,gls_step
+      use light, only: light_fraction
       use clm_nudge
 
       implicit none
@@ -371,6 +373,7 @@ CR      write(*,*)  ' -2' MYID
       ! Should be already available from previous time-step
       call omega
 
+      call light_fraction(.false.)
 # if defined LMD_MIXING
       if (.not.gls_on) call lmd_vmix(nstp)
 # endif
