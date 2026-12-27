@@ -375,7 +375,8 @@
       case (adv_c4)
         call t_vadv_c4(Fz,j,itrc)
       case (adv_spline)
-        call t_vadv_spline(Fz,j,itrc)
+        ! Leave the limiter for the corrector step: in both it is unstable
+        call t_vadv_spline(Fz,j,itrc,.false.)
       case default
         print *, 'advection scheme not implemented yet'
         stop
@@ -399,7 +400,7 @@
       case (adv_c4)
         call t_vadv_c4(Fz,j,itrc)
       case (adv_spline)
-        call t_vadv_spline(Fz,j,itrc)
+        call t_vadv_spline(Fz,j,itrc,t_spline_mp)
       case default
         print *, 'advection scheme not implemented yet'
         stop
@@ -1092,7 +1093,7 @@
 
       end subroutine t_hadv_c4 !]
 !----------------------------------------------------------------
-      subroutine t_vadv_spline(Fz,j,itrc) ![
+      subroutine t_vadv_spline(Fz,j,itrc,limit) ![
 !DIR$ ATTRIBUTES FORCEINLINE :: t_vadv_spline
 
       ! Vertical tracer advection fluxes using a spline algorithm
@@ -1100,6 +1101,7 @@
 
       ! Import
       integer, intent(in) :: j,itrc
+      logical, intent(in) :: limit
       real,dimension(1-bf:nx+bf,0:nz) :: Fz
       ! local
       integer :: i,k
@@ -1126,7 +1128,7 @@
           Fz(i,k)=Fz(i,k)-CF(i,k+1)*Fz(i,k+1)
         enddo
       enddo
-      if (t_spline_mp) call t_mp_limit(Fz,j,itrc)
+      if (limit) call t_mp_limit(Fz,j,itrc)
       do k=1,nz-1
         do i=1,nx
           Fz(i,k)=Fz(i,k)*We(i,j,k)        ! Convert interface value
@@ -1145,6 +1147,10 @@
       ! within the monotonicity-preserving bounds of Suresh and Huynh
       ! (1997, alpha=4). The bounds use five cells, two of them on the
       ! downstream side.
+      ! At a zigzag from layer to layer the bounds leave first-order upwind
+      ! values. With LF-AM3 these are unstable at a large Courant number of
+      ! the explicit vertical velocity (above 0.6 if used in the predictor
+      ! as well), so the limiter fades out between cu_all and cu_none.
 
       ! Import
       integer, intent(in) :: j,itrc
@@ -1152,7 +1158,8 @@
       ! local
       integer :: i,k,km2,km1,kp2
       real :: vm2,vm1,v0,vp1,vp2,vmp,dm1,d0,dp1,d4p,d4m
-      real :: vul,vmd,vlc,vmin,vmax
+      real :: vul,vmd,vlc,vmin,vmax,cu,wt
+      real,parameter :: cu_all=0.4, cu_none=0.5
 
       do k=1,nz-1
         do i=1,nx
@@ -1184,7 +1191,10 @@
             vlc=v0+0.5*(v0-vm1)+(4./3.)*d4m
             vmin=max(min(v0,vp1,vmd),min(v0,vul,vlc))
             vmax=min(max(v0,vp1,vmd),max(v0,vul,vlc))
-            Fz(i,k)=min(max(Fz(i,k),vmin),vmax)
+            cu=abs(We(i,j,k))*dt*pm(i,j)*pn(i,j)
+     &                         /min(Hz(i,j,k),Hz(i,j,k+1))
+            wt=min(1.,max(0.,(cu_none-cu)/(cu_none-cu_all)))
+            Fz(i,k)=Fz(i,k)+wt*(min(max(Fz(i,k),vmin),vmax)-Fz(i,k))
           endif
         enddo
       enddo
