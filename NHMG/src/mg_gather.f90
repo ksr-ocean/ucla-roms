@@ -155,11 +155,12 @@ contains
     ny = grid(lev)%ny / ngy
     nz = grid(lev)%nz
 
-!! TODO this requires a comment, but Guillaume does not remember what it should be
+    ! place (l,m) of my subdomain in the gathered one: key = l + ngx*m
+    ! (see define_gather_informations in mg_grids.f90)
     key = grid(lev)%key
 
-    l = mod(key,2)
-    m = key/2
+    l = mod(key,ngx)
+    m = key/ngx
 
     ii = l*nx
 

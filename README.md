@@ -146,6 +146,7 @@ In `.opt` files, put no comment behind a real number. The preprocessor `mpc` can
 | Many fast steps per slow step (more than 144) | No overrun of the array of weights |
 | Runaway velocities | The run stops, names a place and returns an error code. Limit 20 m/s: `max_speed.opt` |
 | File errors | A missing file or a full disk ends all processes with a message and an error code |
+| Non-hydrostatic periodic runs on 4 x 2, 2 x 4, 8 x 2, ... processes | They start. Before, the pressure solver addressed processes that do not exist, because a coarse grid that joins processes in one direction only had wrong neighbours. Results on other layouts and with closed or open edges are unchanged |
 | Land in non-hydrostatic runs | No false force beside land. Former formula: `nh_land_faces.opt` |
 | Water with the implicit surface | Rain, evaporation, rivers, pipes and releases reach the sea level |
 | Land just outside an open edge, implicit surface | It is a wall; boundary files may hold missing values there |

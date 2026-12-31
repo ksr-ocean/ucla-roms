@@ -26,7 +26,7 @@ module mg_grids
 
      integer(kind=ip) :: nx,ny,nz                     ! Subdomain dimensions (whithout halo points)
      integer(kind=ip) :: npx, npy                     ! Number of processes
-     integer(kind=ip) :: incx, incy                   ! ??
+     integer(kind=ip) :: incx, incy                   ! Distance to the neighbours, in processes of level 1
      integer(kind=ip) :: Ng2D                         ! size of a 2D array to gather (halo included)
      integer(kind=ip) :: gather                       ! Gathering activated (1) or not (0)
      integer(kind=ip) :: ngx, ngy                     ! Gathering in x and y (is 1 or 2 (and generally 2))
@@ -637,8 +637,9 @@ contains
              ny   = ny*2             
              grid(lev)%ngy = 2
           endif
-          incx=incx*2
-          incy=incy*2
+          ! a direction with a single process left is not gathered: its distance stays
+          incx=incx*grid(lev)%ngx
+          incy=incy*grid(lev)%ngy
 
        endif
 
@@ -758,7 +759,7 @@ contains
   subroutine define_gather_informations()
 
     integer(kind=ip) :: nx, ny, nz, nd
-    integer(kind=ip) :: npx, npy
+    integer(kind=ip) :: npx
     integer(kind=ip) :: incx, incy
 
     integer(kind=ip) :: pi, pj 
@@ -766,13 +767,12 @@ contains
 
     ! for the gathering
     integer(kind=ip) :: ngx, ngy
-    integer(kind=ip) :: N, family, nextfamily, color, key, localcomm, ierr
+    integer(kind=ip) :: ix, iy, color, key, localcomm, ierr
 
     ! Global indexing is always used to locate each core
     ! A core that has coordinates (2,3) on the finest decomposition
     ! will remain at this location after gathering
     npx = grid(1)%npx ! grid(1) is not a bug!
-    npy = grid(1)%npy
     pj = myrank/npx
     pi = mod(myrank,npx)
 
@@ -784,29 +784,25 @@ contains
           ny = grid(lev)%ny
           nz = grid(lev)%nz
           nd = size(grid(lev)%cA,1)
-          incx=grid(lev)%incx / 2
-          incy=grid(lev)%incy / 2          
+          incx=grid(lev-1)%incx   ! distances before the gathering
+          incy=grid(lev-1)%incy
           ngx=grid(lev)%ngx
           ngy=grid(lev)%ngy
 
-          ! Gather cores by quadruplets (and marginally by pair, for the coarsest grid)
+          ! Gather cores by quadruplets, or by pairs if one direction has
+          ! a single process left (ngx or ngy is 1)
 
-          ! cores having the same family index share the same subdomain
-          ! All cores in a family do the same work
-
-          ! Integer division; for instance, cores with pi=0,1 have the same family index
-          family=(pi/incx)*incx*incy + (npx)*incy*(pj/incy)
-
-          nextfamily = (pi/(2*incx))*incx*incy*4 + (npx)*2*incy*(pj/(incy*2))
-
-          ! Assign a color to each core: make a cycling ramp index
-          ! through 2 or 4 close families 
-          ! - cores having the same color should be a pair or a quadruplet 
-          ! - colors are all distinct *within* a family
-          color=nextfamily + mod(pi,incx)+mod(pj,incy)*incx
-
-          N=incx*npx;
-          key = mod(mod(family,N)/(incx*incy),2)+2*mod( (family/N),2)
+          ! Cores that hold the same subdomain before the gathering do the
+          ! same work. Each of them joins the matching cores of the adjacent
+          ! subdomains.
+          ! - (ix,iy) is the place of my subdomain in the gathered one
+          ! - color is the rank of the south-west core of the group
+          ! - key orders the group, x first, as the gather buffers are
+          !   (see mg_gather.f90); a direction that is not gathered adds 0
+          ix = mod(pi/incx,ngx)
+          iy = mod(pj/incy,ngy)
+          color = myrank - ix*incx - iy*incy*npx
+          key = ix + ngx*iy
 
           grid(lev)%key=key
 
